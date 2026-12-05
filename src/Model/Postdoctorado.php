@@ -15,6 +15,8 @@ final class Postdoctorado
         string $fechaInicio,
         string $fechaTermino
     ): array {
+        CatalogReferences::assignments('postdoctorado',['inst_postdoc'=>$institucion]);
+
         return ejecutarEscritura(
             'INSERT INTO postdoctorado '
             . '(inst_postdoc, fecha_inicio, fecha_termino, prof, usuario) '
@@ -68,6 +70,8 @@ final class Postdoctorado
         string $fechaInicio,
         string $fechaTermino
     ): array {
+        CatalogReferences::assignments('postdoctorado',['inst_postdoc'=>$institucion],$idPostdoctorado);
+
         return ejecutarEscritura(
             'UPDATE postdoctorado '
             . 'SET inst_postdoc = :institucion, fecha_inicio = :fecha_inicio, '

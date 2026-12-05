@@ -21,7 +21,12 @@
   });
   $(document).ajaxError(function (event, xhr, options) {
     if (applies(options) && xhr.responseJSON && xhr.responseJSON.error === 'CSRF_INVALIDO') {
-      window.alert(xhr.responseJSON.mensaje || 'Recargue la página y vuelva a intentar.');
+      const mensaje = xhr.responseJSON.mensaje || 'Recargue la página y vuelva a intentar.';
+      if (document.getElementById('mnsj_row_listas') && typeof window.mostrarMensajeCRUD === 'function') {
+        window.mostrarMensajeCRUD({ contenedor: '#mnsj_row_listas', mensaje: mensaje, tipo: 'danger' });
+      } else {
+        window.alert(mensaje);
+      }
     }
   });
 }());

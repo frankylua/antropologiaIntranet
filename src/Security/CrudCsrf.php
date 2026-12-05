@@ -11,6 +11,9 @@ final class CrudCsrf
         'docente' => ['insert-update', 'agregar-docencia', 'update-inf-pers', 'update-inf-pers-perfil',
             'update-inf-prog', 'update-inf-prog-perfil', 'update-estado-profesor', 'update-rol-admin', 'delete'],
         'estudiante' => ['insert-update', 'update-inf-pers', 'update-inf-prog', 'update-permiso-tipo-est', 'delete'],
+        'institucion' => ['insert', 'insert-update', 'delete'],
+        'titulo' => ['insert', 'insert-update', 'delete'],
+        'pueblo' => ['insert-update', 'delete'],
     ];
 
     private static function authenticatedContext(): bool

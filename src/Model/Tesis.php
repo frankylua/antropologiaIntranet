@@ -44,6 +44,7 @@ final class Tesis {
     try{
       $pdo->beginTransaction();
       $this->resolverInstitucionesNuevas($d);
+      CatalogReferences::assignments('tesis',['inst_tesis'=>$d['inst_tesis']]);
       $cot=$d['cotutela'];
       unset($d['cotutela']);
       $r=ejecutarEscritura($this->insert(),$d,true);
@@ -63,6 +64,7 @@ final class Tesis {
     try{
       $pdo->beginTransaction();
       $this->resolverInstitucionesNuevas($d);
+      CatalogReferences::assignments('tesis',['inst_tesis'=>$d['inst_tesis']],$id);
       $cot=$d['cotutela'];
       unset($d['cotutela']);
       $d['id_tesis']=$id;
@@ -91,6 +93,7 @@ final class Tesis {
   }
   private function crearInstitucionContextual(?string $nombre,int $idActual):int{
     if($nombre===null)return $idActual;
+    CatalogReferences::assertName($nombre);
     $r=ejecutarEscritura('INSERT INTO institucion (inst) VALUES (:inst)',['inst'=>$nombre],true);
     $id=(int)($r['idInsertado']??0);
     if((int)($r['filasAfectadas']??0)!==1||$id<1)throw new \RuntimeException('No fue posible crear la institución.');
@@ -102,9 +105,11 @@ final class Tesis {
       return;
     }
     $d['tesis']=$tesis;
-    $q=conexion()->prepare('SELECT 1 FROM cotutela WHERE tesis=:tesis');
+    $q=conexion()->prepare('SELECT id_cotutela FROM cotutela WHERE tesis=:tesis');
     $q->execute(['tesis'=>$tesis]);
-    $new=$q->fetchColumn()===false;
+    $cotId=$q->fetchColumn();
+    $new=$cotId===false;
+    CatalogReferences::assignments('cotutela',['inst_cot'=>$d['inst_cot']],$new?null:(int)$cotId);
     $sql=$new?'INSERT INTO cotutela (prof_guia,id_prof_guia,inst_cot,fondo,ciudad,pais_cot,tesis) VALUES (:prof_guia,:id_prof_guia,:inst_cot,:fondo,:ciudad,:pais_cot,:tesis)':'UPDATE cotutela SET prof_guia=:prof_guia,id_prof_guia=:id_prof_guia,inst_cot=:inst_cot,fondo=:fondo,ciudad=:ciudad,pais_cot=:pais_cot WHERE tesis=:tesis';
     $r=ejecutarEscritura($sql,$d);
     if($new&&(int)($r['filasAfectadas']??0)!==1)throw new \RuntimeException('Cotutela no confirmada.');

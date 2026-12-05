@@ -10,6 +10,8 @@ final class Grado
     /** @return array{filasAfectadas:int,idInsertado:?string} */
     public function insertar(int $usuario, int $instituto, int $titulo, string $fecha): array
     {
+        CatalogReferences::assignments('grado_academico',['inst_grado'=>$instituto,'tit_grado'=>$titulo]);
+
         return ejecutarEscritura(
             'INSERT INTO grado_academico '
             . '(usuario, inst_grado, tit_grado, fech_graduacion) '
@@ -32,6 +34,8 @@ final class Grado
         int $titulo,
         string $fecha
     ): array {
+        CatalogReferences::assignments('grado_academico',['inst_grado'=>$instituto,'tit_grado'=>$titulo],$idGrado);
+
         return ejecutarEscritura(
             'UPDATE grado_academico '
             . 'SET inst_grado = :instituto, tit_grado = :titulo, fech_graduacion = :fecha '

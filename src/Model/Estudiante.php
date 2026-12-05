@@ -214,6 +214,8 @@ class Estudiante extends Usuario{
     }
 
     public function guardarPrograma(int $usuario, array $datos, int $institucion): void {
+        CatalogReferences::assignments('usuario',['inst_usuario'=>$institucion],$usuario);
+
         $this->editarDatProg($usuario,$datos['profesor'],$datos['fech_ing'],$datos['fech_grad'],
             $datos['promedio'],$datos['trabaja'],$datos['orientacion'],$datos['sit_ocup']);
         $this->escritura('UPDATE usuario SET inst_usuario=:institucion WHERE id_usuario=:usuario',
@@ -223,6 +225,8 @@ class Estudiante extends Usuario{
 
     /** La transacción pertenece al endpoint, incluida una institución nueva. */
     public function crearRegistro(array $persona, array $programa, int $tipo, array $permisos, string $pass): int {
+        CatalogReferences::assignments('usuario',['pueblo'=>$persona['pueblo'],'inst_usuario'=>$programa['inst']]);
+
         $pdo = conexion();
         if (!$pdo->inTransaction()) throw new \RuntimeException('TRANSACCION_REQUERIDA');
         $institucion = (new Institucion())->resolverId($programa['inst'],$programa['nueva_institucion']);

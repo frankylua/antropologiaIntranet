@@ -61,6 +61,8 @@ class Usuario extends Login {
         return $fila === false ? null : $fila;
     }
     public function insertarUsuario($pueblo,$pais_res,$pais_nac,$login,$fech_nac,$nombres,$ap_mat,$ap_pat,$tipo_doc,$nro_doc,$institucion,$genero,$region,$comuna,$telefono,$direccion,$cont_em,$tel_em){
+        CatalogReferences::assignments('usuario',['pueblo'=>empty($pueblo)?1:$pueblo,'inst_usuario'=>$institucion]);
+
         //ingesar permiso
         $sql_usuario="INSERT INTO usuario (id_usuario,pueblo,pais_res,pais_nac,login,fecha_nac,nombres,ap_mat,ap_pat,tipo_doc,nro_doc,inst_usuario,genero,region,comuna,telefono,direccion,cont_em,tel_em) VALUES (NULL," . (empty($pueblo)?1:"'$pueblo'"). ",'$pais_res','$pais_nac','$login','$fech_nac','$nombres','$ap_mat','$ap_pat','$tipo_doc','$nro_doc','$institucion','$genero','$region','$comuna','$telefono','$direccion','$cont_em','$tel_em')";
         return obtenerIdConsulta($sql_usuario);
@@ -128,6 +130,8 @@ class Usuario extends Login {
         return ejecutarConsultaResultados($sql);
     }
     public function editarInfPers($nombres,$ap_mat,$ap_pat,$fech_nac,$documento,$nro_doc,$pais_nac,$genero,$pais_res,$region,$comuna,$telefono,$direccion,$cont_em,$tel_em,$correo,$pass,$pueblo,$id_usu,$id_login){
+        CatalogReferences::assignments('usuario',['pueblo'=>$pueblo],(int)$id_usu);
+
         $consulta = conexion()->prepare(
             'UPDATE usuario SET pueblo=:pueblo,pais_res=:pais_res,pais_nac=:pais_nac,'
             . 'login=:id_login,fecha_nac=:fecha_nac,nombres=:nombres,ap_mat=:ap_mat,'
@@ -148,6 +152,8 @@ class Usuario extends Login {
     }
 
     public function editarInstDoc($id_usu,$inst_usuario){
+        CatalogReferences::assignments('usuario',['inst_usuario'=>$inst_usuario],(int)$id_usu);
+
         $sql="UPDATE usuario SET inst_usuario='$inst_usuario'  WHERE id_usuario ='$id_usu'";
         return ejecutarConsulta($sql);
     }

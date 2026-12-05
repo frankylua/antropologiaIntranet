@@ -189,13 +189,6 @@ try {
     if (!$financiamiento->existe($id)) {
         fallarFinanciamiento(404, 'FINANCIAMIENTO_NO_ENCONTRADO', 'Financiamiento inexistente.');
     }
-    if ($financiamiento->estaEnUso($id)) {
-        fallarFinanciamiento(
-            409,
-            'FINANCIAMIENTO_EN_USO',
-            'Financiamiento en uso y no puede eliminarse.'
-        );
-    }
     try {
         $resultado = $financiamiento->eliminar($id);
     } catch (PDOException $e) {
@@ -208,16 +201,21 @@ try {
         }
         throw $e;
     }
+    if (($resultado['ok'] ?? false)!==true) {
+        fallarFinanciamiento(409, $resultado['codigo']??'ERROR_ELIMINACION', $resultado['mensaje']??'No fue posible eliminar el Financiamiento.');
+    }
     if ((int) ($resultado['filasAfectadas'] ?? 0) !== 1) {
         fallarFinanciamiento(500, 'ERROR_PERSISTENCIA', 'No fue posible eliminar el Financiamiento.');
     }
     responderFinanciamiento(
         200,
         'FINANCIAMIENTO_ELIMINADO',
-        'Fuente de Financiamiento eliminada.'
+        $resultado['mensaje']
     );
 } catch (FinanciamientoError $e) {
     responderFinanciamiento($e->http, $e->codigo, $e->getMessage());
+} catch (\DomainException $e) {
+    responderFinanciamiento(409,$e->getMessage(),'Este registro del sistema está protegido.');
 } catch (PDOException $e) {
     error_log('[FINANCIAMIENTO] ' . $e->getMessage());
     responderFinanciamiento(500, 'ERROR_PERSISTENCIA', 'Error de persistencia.');

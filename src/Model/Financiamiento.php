@@ -7,6 +7,8 @@ class Financiamiento
     /** @return array{filasAfectadas:int,idInsertado:?string} */
     public function insertar(string $nombre): array
     {
+        CatalogReferences::assertName((string)$nombre);
+
         return ejecutarEscritura(
             'INSERT INTO financiamiento (financiamiento) VALUES (:nombre)',
             [':nombre' => $nombre]
@@ -16,6 +18,10 @@ class Financiamiento
     /** @return array{filasAfectadas:int,idInsertado:?string} */
     public function editar(int $id, string $nombre): array
     {
+        CatalogReferences::assertName((string)$nombre);
+
+        CatalogReferences::assertEditable('financiamiento', (int)$id);
+
         return ejecutarEscritura(
             'UPDATE financiamiento SET financiamiento = :nombre WHERE id_financ = :id',
             [':nombre' => $nombre, ':id' => $id]
@@ -24,9 +30,9 @@ class Financiamiento
 
     public function mostrar(): array
     {
-        return ejecutarConsultaResultados(
+        return CatalogReferences::visible('financiamiento', ejecutarConsultaResultados(
             'SELECT id_financ, financiamiento FROM financiamiento ORDER BY financiamiento'
-        );
+        ));
     }
 
     public function existe(int $id): bool
@@ -51,10 +57,7 @@ class Financiamiento
     /** @return array{filasAfectadas:int,idInsertado:?string} */
     public function eliminar(int $id): array
     {
-        return ejecutarEscritura(
-            'DELETE FROM financiamiento WHERE id_financ = :id',
-            [':id' => $id]
-        );
+        return CatalogReferences::removeResult('financiamiento', (int)$id);
     }
 }
 ?>

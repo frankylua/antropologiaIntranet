@@ -7,11 +7,15 @@ final class Proyecto
 {
     public function insertar(array $datos): array
     {
+        CatalogReferences::assignments('proyecto_investigacion',['inst_proy'=>$datos['institucion'],'fuente_financiamiento'=>$datos['financiamiento']]);
+
         return ejecutarEscritura('INSERT INTO proyecto_investigacion (titulo, folio, fuente_financiamiento, anio_adjud, duracion, inst_proy, id_inv, id_coinv, nom_inv, nom_coinv) VALUES (:titulo, :folio, :financiamiento, :anio, :duracion, :institucion, :id_inv, :id_coinv, :nom_inv, :nom_coinv)', $datos, true);
     }
 
     public function actualizar(int $idProyecto, array $datos): array
     {
+        CatalogReferences::assignments('proyecto_investigacion',['inst_proy'=>$datos['institucion'],'fuente_financiamiento'=>$datos['financiamiento']],$idProyecto);
+
         $datos['id_proyecto'] = $idProyecto;
         return ejecutarEscritura('UPDATE proyecto_investigacion SET titulo=:titulo, folio=:folio, fuente_financiamiento=:financiamiento, anio_adjud=:anio, duracion=:duracion, inst_proy=:institucion, id_inv=:id_inv, id_coinv=:id_coinv, nom_inv=:nom_inv, nom_coinv=:nom_coinv WHERE id_proyecto=:id_proyecto', $datos);
     }

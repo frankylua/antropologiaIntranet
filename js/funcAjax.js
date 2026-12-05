@@ -9,6 +9,7 @@ function ajaxListas(id, url, op, tipo, propiedadId, propiedadEtiqueta, permitirE
       listas.forEach((list) => {
         let idLista = propiedadId ? list[propiedadId] : list[0];
         let etiquetaLista = propiedadEtiqueta ? list[propiedadEtiqueta] : list[1];
+        const protegido = list.protegido === true || list.protegido === 1;
         template += CrudHtml.html`
         <li class='list-group-item'> 
         <div class='row justify-content-between'>
@@ -16,10 +17,10 @@ function ajaxListas(id, url, op, tipo, propiedadId, propiedadEtiqueta, permitirE
         ${CrudHtml.title(etiquetaLista)}
         </div>
         <div class='col-auto p-0 m-0'>
-        <button type="button" class='btn btn-link link-success btn-sm editar_lista' name='${
+        ${!protegido ? CrudHtml.fragment`<button type="button" class='btn btn-link link-success btn-sm editar_lista' name='${
           etiquetaLista
-        }'  id='${idLista}'>Editar</button>
-        ${permitirEliminar ? CrudHtml.fragment`<button type="button" class='btn btn-link link-danger btn-sm eliminar_lista' id='${idLista}'>Eliminar</button>` : ""}
+        }'  id='${idLista}'>Editar</button>` : ""}
+        ${permitirEliminar && !protegido ? CrudHtml.fragment`<button type="button" class='btn btn-link link-danger btn-sm eliminar_lista' id='${idLista}'>Eliminar</button>` : ""}
        
       </div>
       </div>
@@ -103,6 +104,22 @@ function cargarListas(n_input) {
     ajaxListas("#listas", "../ajax/financiamiento.php", "read", undefined, "id_financ", "financiamiento");
   }
 }
+function subirAlInicioLista() {
+  const subir = function () {
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    });
+  };
+  const boton = document.querySelector('.confirm-delete-button');
+  const modal = boton && boton.closest('.modal');
+  if (modal) {
+    modal.addEventListener('hidden.bs.modal', subir, { once: true });
+  } else {
+    subir();
+  }
+}
+
 function eliminarLista(id, n_input, descripcion) {
   if (n_input !== "pueb" && !["lic", "un", "mag", "doc"].includes(n_input)) {
     return;
@@ -132,6 +149,7 @@ function eliminarLista(id, n_input, descripcion) {
           });
           if (response.ok) {
             cargarListas(n_input);
+            subirAlInicioLista();
           }
         },
         error: function (xhr) {

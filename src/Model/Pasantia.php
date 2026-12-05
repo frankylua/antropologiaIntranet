@@ -15,6 +15,8 @@ final class Pasantia
     /** @param array{inst_pasant:int,pais_pasant:int,prof_patr:string,fondo:string,ciudad:string,fech_in:string,fech_ter:string} $datos */
     public function insertar(int $usuario, array $datos): array
     {
+        CatalogReferences::assignments('pasantia',$datos);
+
         return ejecutarEscritura(
             'INSERT INTO pasantia (usuario, inst_pasant, pais_pasant, prof_patr, fondo, ciudad, fech_in, fech_ter) '
             . 'VALUES (:usuario, :inst_pasant, :pais_pasant, :prof_patr, :fondo, :ciudad, :fech_in, :fech_ter)',
@@ -41,6 +43,8 @@ final class Pasantia
     /** @param array{inst_pasant:int,pais_pasant:int,prof_patr:string,fondo:string,ciudad:string,fech_in:string,fech_ter:string} $datos */
     public function editar(int $idPasantia, int $usuario, array $datos): array
     {
+        CatalogReferences::assignments('pasantia',$datos,$idPasantia);
+
         return ejecutarEscritura(
             'UPDATE pasantia SET inst_pasant = :inst_pasant, pais_pasant = :pais_pasant, '
             . 'prof_patr = :prof_patr, fondo = :fondo, ciudad = :ciudad, fech_in = :fech_in, fech_ter = :fech_ter '

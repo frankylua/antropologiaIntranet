@@ -1,4 +1,4 @@
-function confirmarEliminacion({ tipo, nombre, onConfirm }) {
+function confirmarEliminacion({ tipo, nombre, onConfirm, detalle = 'Esta acción no puede deshacerse.' }) {
   if (typeof tipo !== "string" || typeof nombre !== "string" || typeof onConfirm !== "function") {
     return;
   }
@@ -17,7 +17,7 @@ function confirmarEliminacion({ tipo, nombre, onConfirm }) {
         </div>
         <div class="modal-body">
           <p class="confirm-delete-message"></p>
-          <p class="mb-0">Esta acción no puede deshacerse.</p>
+          <p class="mb-0 confirm-delete-detail"></p>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -29,11 +29,17 @@ function confirmarEliminacion({ tipo, nombre, onConfirm }) {
 
   modalElement.querySelector(".confirm-delete-message").textContent =
     `¿Está seguro que desea eliminar ${tipo}: "${nombre}"?`;
+  modalElement.querySelector('.confirm-delete-detail').textContent = detalle;
 
   document.body.appendChild(modalElement);
 
   const modal = new bootstrap.Modal(modalElement);
   const confirmButton = modalElement.querySelector(".confirm-delete-button");
+  const buttons = modalElement.querySelectorAll('button');
+  buttons.forEach(function (button) { button.disabled = true; });
+  modalElement.addEventListener('shown.bs.modal', function () {
+    buttons.forEach(function (button) { button.disabled = false; });
+  }, { once: true });
 
   confirmButton.addEventListener("click", function () {
     modal.hide();

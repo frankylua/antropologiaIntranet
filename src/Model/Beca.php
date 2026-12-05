@@ -3,16 +3,11 @@ declare(strict_types=1);
 namespace App\Model;
 
 class Beca {
-    public const ESTADO_APROBADA = 'APROBADA';
-    public const ESTADO_PENDIENTE = 'PENDIENTE';
-    public const ESTADO_INACTIVA = 'INACTIVA';
-
     public function __construct(){
     }
 
     /*
-     * Adaptadores temporales para los consumers actuales.
-     * ajax/beca.php debe migrar a los contratos explícitos en esta Task.
+     * Alias de compatibilidad para consumidores anteriores del CRUD.
      */
     public function insertar($nombre,$tipo_beca,$inst,$fecha_in,$fecha_ter,$alumno){
         return $this->crearBeca(
@@ -25,7 +20,7 @@ class Beca {
     }
 
     public function insertarObtenerId($nombre,$tipo_beca){
-        $resultado = $this->crearCatalogoOficial(
+        $resultado = $this->crearNombreCatalogo(
             (string) $nombre,
             (int) $tipo_beca
         );
@@ -41,7 +36,7 @@ class Beca {
     }
 
     public function insertarList($nombre,$tipo_int){
-        return $this->crearCatalogoOficial(
+        return $this->crearNombreCatalogo(
             (string) $nombre,
             (int) $tipo_int
         );
@@ -69,11 +64,11 @@ class Beca {
     }
 
     public function mostrarLista($tipo){
-        return $this->listarCatalogo((int) $tipo, null);
+        return $this->listarCatalogo((int) $tipo);
     }
 
     public function mostrarNomBeca($tipo_beca){
-        return $this->listarOpcionesCatalogo((int) $tipo_beca, null);
+        return $this->listarOpcionesCatalogo((int) $tipo_beca);
     }
 
     /** @return array{filasAfectadas:int,idInsertado:?string} */
@@ -84,6 +79,8 @@ class Beca {
         string $fechaInicio,
         string $fechaTermino
     ): array {
+        CatalogReferences::assignments('beca',['nom_beca'=>$nombreBeca,'inst_beca'=>$institucion]);
+
         return ejecutarEscritura(
             'INSERT INTO beca '
             . '(nom_beca, inst_beca, fech_in, fech_ter, alumno) '
@@ -105,7 +102,7 @@ class Beca {
         $consulta = conexion()->prepare(
             'SELECT b.id_beca, b.alumno, b.nom_beca, b.inst_beca, '
             . 'b.fech_in, b.fech_ter, n.beca, n.tipo_beca, '
-            . 'n.estado_catalogo, i.inst '
+            . 'i.inst '
             . 'FROM beca b '
             . 'JOIN nombre_beca n ON n.id_nom_beca = b.nom_beca '
             . 'JOIN institucion i ON i.id_inst = b.inst_beca '
@@ -122,7 +119,7 @@ class Beca {
     {
         $sql = 'SELECT b.id_beca, b.alumno, b.nom_beca, b.inst_beca, '
             . 'b.fech_in, b.fech_ter, n.beca, n.tipo_beca, '
-            . 'n.estado_catalogo, n.propuesto_por, i.inst '
+            . 'i.inst '
             . 'FROM beca b '
             . 'JOIN nombre_beca n ON n.id_nom_beca = b.nom_beca '
             . 'JOIN institucion i ON i.id_inst = b.inst_beca '
@@ -151,6 +148,8 @@ class Beca {
         string $fechaInicio,
         string $fechaTermino
     ): array {
+        CatalogReferences::assignments('beca',['nom_beca'=>$nombreBeca,'inst_beca'=>$institucion],$idBeca);
+
         return ejecutarEscritura(
             'UPDATE beca '
             . 'SET nom_beca = :nombre_beca, inst_beca = :institucion, '
@@ -217,8 +216,8 @@ class Beca {
     public function obtenerNombreBeca(int $idNombreBeca): ?array
     {
         $consulta = conexion()->prepare(
-            'SELECT id_nom_beca, beca, tipo_beca, '
-            . 'estado_catalogo, propuesto_por '
+            'SELECT id_nom_beca, beca, tipo_beca '
+            . ($this->catalogoLegacy() ? ', estado_catalogo ' : '')
             . 'FROM nombre_beca '
             . 'WHERE id_nom_beca = :id_nombre_beca'
         );
@@ -231,66 +230,27 @@ class Beca {
     /**
      * @param array<string, mixed> $catalogo
      */
-    public function catalogoSeleccionable(
-        array $catalogo,
-        int $tipo,
-        ?int $proponente
-    ): bool {
-        if (
-            !isset(
-                $catalogo['id_nom_beca'],
-                $catalogo['beca'],
-                $catalogo['tipo_beca'],
-                $catalogo['estado_catalogo']
-            )
-            || trim((string) $catalogo['beca']) === ''
-            || (int) $catalogo['tipo_beca'] !== $tipo
-        ) {
-            return false;
-        }
-
-        if ($catalogo['estado_catalogo'] === self::ESTADO_APROBADA) {
-            return true;
-        }
-
-        return $catalogo['estado_catalogo'] === self::ESTADO_PENDIENTE
-            && $proponente !== null
-            && isset($catalogo['propuesto_por'])
-            && (int) $catalogo['propuesto_por'] === $proponente;
+    public function catalogoSeleccionable(array $catalogo, int $tipo): bool
+    {
+        return isset($catalogo['id_nom_beca'], $catalogo['beca'], $catalogo['tipo_beca'])
+            && in_array($tipo, [1, 2], true)
+            && (int) $catalogo['tipo_beca'] === $tipo
+            && trim((string) $catalogo['beca']) !== ''
+            && (!isset($catalogo['estado_catalogo']) || $catalogo['estado_catalogo'] === 'APROBADA')
+            && !CatalogReferences::technical('nombre_beca', (int) $catalogo['id_nom_beca']);
     }
 
     /** @return array<int, array<string, mixed>> */
-    public function listarOpcionesCatalogo(
-        int $tipo,
-        ?int $proponente
-    ): array {
-        $visibilidad = 'n.estado_catalogo = :estado_aprobada';
-        $parametros = [
-            'tipo' => $tipo,
-            'estado_aprobada' => self::ESTADO_APROBADA,
-        ];
-
-        if ($proponente !== null) {
-            $visibilidad = '('
-                . $visibilidad
-                . ' OR (n.estado_catalogo = :estado_pendiente '
-                . 'AND n.propuesto_por = :proponente))';
-            $parametros['estado_pendiente'] = self::ESTADO_PENDIENTE;
-            $parametros['proponente'] = $proponente;
-        }
-
+    public function listarOpcionesCatalogo(int $tipo): array
+    {
         $consulta = conexion()->prepare(
-            'SELECT n.id_nom_beca, n.beca, n.tipo_beca, '
-            . 'n.estado_catalogo, n.propuesto_por '
-            . 'FROM nombre_beca n '
-            . 'WHERE n.tipo_beca = :tipo '
-            . "AND TRIM(n.beca) <> '' "
-            . 'AND ' . $visibilidad . ' '
-            . 'ORDER BY n.beca, n.id_nom_beca'
+            'SELECT id_nom_beca, beca, tipo_beca FROM nombre_beca '
+            . "WHERE tipo_beca = :tipo AND tipo_beca IN (1, 2) AND TRIM(beca) <> '' "
+            . ($this->catalogoLegacy() ? "AND estado_catalogo = 'APROBADA' " : '')
+            . 'ORDER BY beca, id_nom_beca'
         );
-        $consulta->execute($parametros);
-
-        return $consulta->fetchAll(\PDO::FETCH_ASSOC);
+        $consulta->execute(['tipo' => $tipo]);
+        return CatalogReferences::visible('nombre_beca', $consulta->fetchAll(\PDO::FETCH_ASSOC));
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -299,8 +259,8 @@ class Beca {
         int $tipo,
         ?int $excluirId = null
     ): array {
-        $sql = 'SELECT id_nom_beca, beca, tipo_beca, '
-            . 'estado_catalogo, propuesto_por '
+        $sql = 'SELECT id_nom_beca, beca, tipo_beca '
+            . ($this->catalogoLegacy() ? ', estado_catalogo ' : '')
             . 'FROM nombre_beca '
             . 'WHERE tipo_beca = :tipo';
         $parametros = ['tipo' => $tipo];
@@ -338,14 +298,17 @@ class Beca {
      *     catalogoCreado:bool
      * }
      */
-    public function crearBecaConPropuesta(
+    public function guardarBecaConNombre(
         int $alumno,
         string $nombre,
         int $tipo,
         int $institucion,
         string $fechaInicio,
-        string $fechaTermino
+        string $fechaTermino,
+        ?int $idBeca = null
     ): array {
+        CatalogReferences::assertName((string)$nombre);
+
         $pdo = conexion();
 
         if ($pdo->inTransaction()) {
@@ -357,26 +320,23 @@ class Beca {
         $pdo->beginTransaction();
 
         try {
+            $actual = null;
+            if ($idBeca !== null) {
+                $consulta = $pdo->prepare('SELECT * FROM beca WHERE id_beca = ? AND alumno = ? FOR UPDATE');
+                $consulta->execute([$idBeca, $alumno]);
+                $actual = $consulta->fetch(\PDO::FETCH_ASSOC);
+                if ($actual === false) {
+                    throw new \DomainException('La Beca no pertenece al Estudiante indicado.');
+                }
+            }
             $catalogo = $this->buscarCatalogoUtilizableBloqueado(
                 $nombre,
-                $tipo,
-                $alumno
+                $tipo
             );
             $catalogoCreado = false;
 
             if ($catalogo === null) {
-                $resultadoCatalogo = ejecutarEscritura(
-                    'INSERT INTO nombre_beca '
-                    . '(beca, tipo_beca, estado_catalogo, propuesto_por) '
-                    . 'VALUES (:nombre, :tipo, :estado, :proponente)',
-                    [
-                        'nombre' => $nombre,
-                        'tipo' => $tipo,
-                        'estado' => self::ESTADO_PENDIENTE,
-                        'proponente' => $alumno,
-                    ],
-                    true
-                );
+                $resultadoCatalogo = $this->crearNombreCatalogo($nombre, $tipo);
 
                 $idNombreBeca = (int) (
                     $resultadoCatalogo['idInsertado'] ?? 0
@@ -387,7 +347,7 @@ class Beca {
                     || $idNombreBeca <= 0
                 ) {
                     throw new \RuntimeException(
-                        'No fue posible confirmar la propuesta de catálogo.'
+                        'No fue posible confirmar el nombre de Beca.'
                     );
                 }
 
@@ -396,21 +356,23 @@ class Beca {
                 $idNombreBeca = (int) $catalogo['id_nom_beca'];
             }
 
-            $resultadoBeca = $this->crearBeca(
+            $sinCambios = $actual !== null && (int) $actual['nom_beca'] === $idNombreBeca
+                && (int) $actual['inst_beca'] === $institucion
+                && $actual['fech_in'] === $fechaInicio && $actual['fech_ter'] === $fechaTermino;
+            $resultadoBeca = $sinCambios ? ['filasAfectadas' => 0, 'idInsertado' => null] : ($idBeca === null ? $this->crearBeca(
                 $alumno,
                 $idNombreBeca,
                 $institucion,
                 $fechaInicio,
                 $fechaTermino
-            );
+            ) : $this->actualizarBeca($idBeca, $alumno, $idNombreBeca, $institucion, $fechaInicio, $fechaTermino));
 
             if (
-                (int) $resultadoBeca['filasAfectadas'] !== 1
-                || $resultadoBeca['idInsertado'] === null
-                || (int) $resultadoBeca['idInsertado'] <= 0
+                (!$sinCambios && (int) $resultadoBeca['filasAfectadas'] !== 1)
+                || ($idBeca === null && (int) ($resultadoBeca['idInsertado'] ?? 0) <= 0)
             ) {
                 throw new \RuntimeException(
-                    'No fue posible confirmar la creación de la Beca.'
+                    'No fue posible confirmar el registro de la Beca.'
                 );
             }
 
@@ -418,7 +380,7 @@ class Beca {
 
             return [
                 'filasAfectadas' => (int) $resultadoBeca['filasAfectadas'],
-                'idInsertado' => $resultadoBeca['idInsertado'],
+                'idInsertado' => $idBeca === null ? $resultadoBeca['idInsertado'] : (string) $idBeca,
                 'idNombreBeca' => $idNombreBeca,
                 'catalogoCreado' => $catalogoCreado,
             ];
@@ -432,56 +394,38 @@ class Beca {
     }
 
     /** @return array<int, array<string, mixed>> */
-    public function listarCatalogo(
-        ?int $tipo,
-        ?string $estado
-    ): array {
-        $sql = 'SELECT n.id_nom_beca, n.beca, n.tipo_beca, '
-            . 'n.estado_catalogo, n.propuesto_por, '
-            . "CONCAT_WS(' ', u.nombres, u.ap_pat, u.ap_mat) AS proponente, "
-            . 'COUNT(b.id_beca) AS referencias '
-            . 'FROM nombre_beca n '
-            . 'LEFT JOIN usuario u ON u.id_usuario = n.propuesto_por '
-            . 'LEFT JOIN beca b ON b.nom_beca = n.id_nom_beca '
-            . 'WHERE 1 = 1';
+    public function listarCatalogo(?int $tipo): array
+    {
+        $sql = 'SELECT n.id_nom_beca, n.beca, n.tipo_beca, COUNT(b.id_beca) AS referencias '
+            . 'FROM nombre_beca n LEFT JOIN beca b ON b.nom_beca = n.id_nom_beca '
+            . "WHERE n.tipo_beca IN (1, 2) AND TRIM(n.beca) <> ''";
         $parametros = [];
-
         if ($tipo !== null) {
             $sql .= ' AND n.tipo_beca = :tipo';
             $parametros['tipo'] = $tipo;
         }
-
-        if ($estado !== null) {
-            $sql .= ' AND n.estado_catalogo = :estado';
-            $parametros['estado'] = $estado;
-        }
-
-        $sql .= ' GROUP BY n.id_nom_beca, n.beca, n.tipo_beca, '
-            . 'n.estado_catalogo, n.propuesto_por, '
-            . 'u.nombres, u.ap_pat, u.ap_mat '
-            . 'ORDER BY n.tipo_beca, n.estado_catalogo, n.beca, '
-            . 'n.id_nom_beca';
-
+        $sql .= ' GROUP BY n.id_nom_beca, n.beca, n.tipo_beca ORDER BY n.tipo_beca, n.beca, n.id_nom_beca';
         $consulta = conexion()->prepare($sql);
         $consulta->execute($parametros);
-
-        return $consulta->fetchAll(\PDO::FETCH_ASSOC);
+        return CatalogReferences::visible('nombre_beca', $consulta->fetchAll(\PDO::FETCH_ASSOC));
     }
 
     /** @return array{filasAfectadas:int,idInsertado:?string} */
-    public function crearCatalogoOficial(
+    public function crearNombreCatalogo(
         string $nombre,
         int $tipo
     ): array {
+        CatalogReferences::assertName((string)$nombre);
+
+        if (!in_array($tipo, [1, 2], true) || trim($nombre) === '') {
+            throw new \InvalidArgumentException('Nombre o tipo de Beca no válido.');
+        }
+        // Compatibilidad durante el despliegue; después de la migración solo se escriben nombre y tipo.
+        $legacy = $this->catalogoLegacy();
         return ejecutarEscritura(
-            'INSERT INTO nombre_beca '
-            . '(beca, tipo_beca, estado_catalogo, propuesto_por) '
-            . 'VALUES (:nombre, :tipo, :estado, NULL)',
-            [
-                'nombre' => $nombre,
-                'tipo' => $tipo,
-                'estado' => self::ESTADO_APROBADA,
-            ],
+            'INSERT INTO nombre_beca (beca, tipo_beca' . ($legacy ? ', estado_catalogo' : '') . ') '
+            . 'VALUES (:nombre, :tipo' . ($legacy ? ", 'APROBADA'" : '') . ')',
+            ['nombre' => $nombre, 'tipo' => $tipo],
             true
         );
     }
@@ -492,6 +436,10 @@ class Beca {
         string $nombre,
         int $tipo
     ): array {
+        CatalogReferences::assertName((string)$nombre);
+
+        CatalogReferences::assertEditable('nombre_beca',$idNombreBeca);
+
         return ejecutarEscritura(
             'UPDATE nombre_beca '
             . 'SET beca = :nombre, tipo_beca = :tipo '
@@ -504,38 +452,9 @@ class Beca {
         );
     }
 
-    /** @return array{filasAfectadas:int,idInsertado:?string} */
-    public function aprobarCatalogo(int $idNombreBeca): array
+    public function eliminarCatalogo(int $idNombreBeca): array
     {
-        return ejecutarEscritura(
-            'UPDATE nombre_beca '
-            . 'SET estado_catalogo = :estado_aprobada '
-            . 'WHERE id_nom_beca = :id_nombre_beca '
-            . 'AND estado_catalogo = :estado_pendiente',
-            [
-                'estado_aprobada' => self::ESTADO_APROBADA,
-                'id_nombre_beca' => $idNombreBeca,
-                'estado_pendiente' => self::ESTADO_PENDIENTE,
-            ]
-        );
-    }
-
-    /** @return array{filasAfectadas:int,idInsertado:?string} */
-    public function inactivarCatalogo(int $idNombreBeca): array
-    {
-        return ejecutarEscritura(
-            'UPDATE nombre_beca '
-            . 'SET estado_catalogo = :estado_inactiva '
-            . 'WHERE id_nom_beca = :id_nombre_beca '
-            . 'AND estado_catalogo IN '
-            . '(:estado_aprobada, :estado_pendiente)',
-            [
-                'estado_inactiva' => self::ESTADO_INACTIVA,
-                'id_nombre_beca' => $idNombreBeca,
-                'estado_aprobada' => self::ESTADO_APROBADA,
-                'estado_pendiente' => self::ESTADO_PENDIENTE,
-            ]
-        );
+        return CatalogReferences::removeResult('nombre_beca',$idNombreBeca);
     }
 
     public function contarReferenciasCatalogo(int $idNombreBeca): int
@@ -549,201 +468,32 @@ class Beca {
         return (int) $consulta->fetchColumn();
     }
 
-    /**
-     * @return array{
-     *     filasAfectadas:int,
-     *     idInsertado:null,
-     *     becasReasignadas:int,
-     *     catalogosInactivados:int,
-     *     origen:int,
-     *     destino:int
-     * }
-     */
-    public function unificarCatalogo(
-        int $origen,
-        int $destino
-    ): array {
-        if ($origen === $destino) {
-            throw new \InvalidArgumentException(
-                'El origen y el destino deben ser distintos.'
-            );
-        }
-
-        $pdo = conexion();
-
-        if ($pdo->inTransaction()) {
-            throw new \LogicException(
-                'No se admite una transacción anidada para unificar el catálogo.'
-            );
-        }
-
-        $pdo->beginTransaction();
-
-        try {
-            $consulta = $pdo->prepare(
-                'SELECT id_nom_beca, tipo_beca, estado_catalogo '
-                . 'FROM nombre_beca '
-                . 'WHERE id_nom_beca IN (:origen, :destino) '
-                . 'FOR UPDATE'
-            );
-            $consulta->execute([
-                'origen' => $origen,
-                'destino' => $destino,
-            ]);
-
-            $catalogos = [];
-
-            foreach ($consulta->fetchAll(\PDO::FETCH_ASSOC) as $catalogo) {
-                $catalogos[(int) $catalogo['id_nom_beca']] = $catalogo;
-            }
-
-            if (
-                !isset($catalogos[$origen])
-                || !isset($catalogos[$destino])
-            ) {
-                throw new \UnexpectedValueException(
-                    'No existe el origen o el destino de la unificación.'
-                );
-            }
-
-            if (
-                (int) $catalogos[$origen]['tipo_beca']
-                !== (int) $catalogos[$destino]['tipo_beca']
-            ) {
-                throw new \DomainException(
-                    'El origen y el destino deben pertenecer al mismo tipo de Beca.'
-                );
-            }
-
-            if (
-                $catalogos[$destino]['estado_catalogo']
-                !== self::ESTADO_APROBADA
-            ) {
-                throw new \DomainException(
-                    'El destino debe ser una entrada aprobada.'
-                );
-            }
-
-            $referenciasEsperadas = $this->contarReferenciasCatalogo(
-                $origen
-            );
-
-            $resultadoReasignacion = ejecutarEscritura(
-                'UPDATE beca '
-                . 'SET nom_beca = :destino '
-                . 'WHERE nom_beca = :origen',
-                [
-                    'destino' => $destino,
-                    'origen' => $origen,
-                ]
-            );
-
-            if (
-                (int) $resultadoReasignacion['filasAfectadas']
-                !== $referenciasEsperadas
-            ) {
-                throw new \RuntimeException(
-                    'La cantidad de Becas reasignadas no coincide.'
-                );
-            }
-
-            if ($this->contarReferenciasCatalogo($origen) !== 0) {
-                throw new \RuntimeException(
-                    'Persisten referencias al catálogo de origen.'
-                );
-            }
-
-            $resultadoInactivacion = ejecutarEscritura(
-                'UPDATE nombre_beca '
-                . 'SET estado_catalogo = :estado_inactiva '
-                . 'WHERE id_nom_beca = :origen '
-                . 'AND estado_catalogo <> :estado_actual',
-                [
-                    'estado_inactiva' => self::ESTADO_INACTIVA,
-                    'origen' => $origen,
-                    'estado_actual' => self::ESTADO_INACTIVA,
-                ]
-            );
-
-            $filasInactivadas = (int) (
-                $resultadoInactivacion['filasAfectadas']
-            );
-
-            if ($filasInactivadas > 1) {
-                throw new \RuntimeException(
-                    'La inactivación afectó una cantidad inesperada de filas.'
-                );
-            }
-
-            $pdo->commit();
-            $becasReasignadas = (int) (
-                $resultadoReasignacion['filasAfectadas']
-            );
-
-            return [
-                'filasAfectadas' => $becasReasignadas
-                    + $filasInactivadas,
-                'idInsertado' => null,
-                'becasReasignadas' => $becasReasignadas,
-                'catalogosInactivados' => $filasInactivadas,
-                'origen' => $origen,
-                'destino' => $destino,
-            ];
-        } catch (\Throwable $error) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-
-            throw $error;
-        }
-    }
-
     /** @return array<string, mixed>|null */
-    private function buscarCatalogoUtilizableBloqueado(
-        string $nombre,
-        int $tipo,
-        int $proponente
-    ): ?array {
+    private function buscarCatalogoUtilizableBloqueado(string $nombre, int $tipo): ?array
+    {
         $consulta = conexion()->prepare(
-            'SELECT id_nom_beca, beca, tipo_beca, '
-            . 'estado_catalogo, propuesto_por '
-            . 'FROM nombre_beca '
-            . 'WHERE tipo_beca = :tipo '
-            . 'ORDER BY id_nom_beca '
-            . 'FOR UPDATE'
+            'SELECT id_nom_beca, beca, tipo_beca FROM nombre_beca '
+            . "WHERE tipo_beca = :tipo AND TRIM(beca) <> '' "
+            . ($this->catalogoLegacy() ? "AND estado_catalogo = 'APROBADA' " : '')
+            . 'ORDER BY id_nom_beca FOR UPDATE'
         );
         $consulta->execute(['tipo' => $tipo]);
-        $pendientePropia = null;
-
         foreach ($consulta->fetchAll(\PDO::FETCH_ASSOC) as $catalogo) {
-            if (
-                !$this->nombresEquivalentes(
-                    (string) $catalogo['beca'],
-                    $nombre
-                )
-            ) {
-                continue;
-            }
-
-            if (
-                $catalogo['estado_catalogo']
-                === self::ESTADO_APROBADA
-            ) {
+            if (!CatalogReferences::technical('nombre_beca', (int) $catalogo['id_nom_beca'])
+                && $this->nombresEquivalentes((string) $catalogo['beca'], $nombre)) {
                 return $catalogo;
             }
-
-            if (
-                $pendientePropia === null
-                && $catalogo['estado_catalogo']
-                    === self::ESTADO_PENDIENTE
-                && isset($catalogo['propuesto_por'])
-                && (int) $catalogo['propuesto_por'] === $proponente
-            ) {
-                $pendientePropia = $catalogo;
-            }
         }
+        return null;
+    }
 
-        return $pendientePropia;
+    /** Permite publicar el código antes de ejecutar el DDL autorizado por separado. */
+    private function catalogoLegacy(): bool
+    {
+        return (int) conexion()->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+            . "AND TABLE_NAME = 'nombre_beca' AND COLUMN_NAME = 'estado_catalogo'"
+        )->fetchColumn() === 1;
     }
 
     private function nombresEquivalentes(

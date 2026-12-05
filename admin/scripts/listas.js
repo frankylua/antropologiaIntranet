@@ -1,10 +1,33 @@
 
+function enfocarEditorLista(idCampo) {
+  const campo = document.getElementById(idCampo);
+  if (!campo) return;
+
+  const cabecera = document.querySelector('header.fixed-top');
+  const limiteCabecera = cabecera ? Math.max(0, cabecera.getBoundingClientRect().bottom) : 0;
+  campo.focus({ preventScroll: true });
+  window.scrollTo({
+    top: Math.max(0, window.scrollY + campo.getBoundingClientRect().top - limiteCabecera - 24),
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  });
+}
+
+function mostrarCancelarLista(onCancel) {
+  $('#canc_edit').remove();
+  $('<input>', {
+    type: 'button', id: 'canc_edit',
+    class: 'btn btn-outline-dark input-group-text', value: 'Cancelar'
+  }).on('click', onCancel).appendTo('#grp-btn');
+}
+
 function editarLista(id, nombre) {
   $('#agregar_lista').prop('value', 'Editar');
-  $('#oculto').attr('value', id);
+  $('#oculto').val(id);
   $('#dato_lista').val(nombre);
+  enfocarEditorLista('dato_lista');
 }
 function click() {
+  $('#oculto').val('');
   $('#canc_edit').remove();
   $('#dato_lista').val('');
 }
@@ -25,10 +48,11 @@ let filasCatalogoBeca = [];
 let filaCatalogoBecaEnEdicion = null;
 
 function mostrarMensajeCatalogoBeca(mensaje, tipo) {
-  $('#beca_catalogo_mensaje')
-    .removeClass('d-none alert-success alert-danger')
-    .addClass(tipo == 'success' ? 'alert-success' : 'alert-danger')
-    .text(mensaje);
+  mostrarMensajeCRUD({
+    contenedor: '#mnsj_row_listas',
+    mensaje: mensaje,
+    tipo: tipo
+  });
 }
 
 function respuestaValidaCatalogoBeca(response) {
@@ -77,14 +101,6 @@ function solicitarCatalogoBeca(datos, escritura, onSuccess) {
   $.ajax(opciones);
 }
 
-function agregarOpcionCatalogoBeca($select, valor, etiqueta) {
-  $select.append($('<option>').val(valor).text(etiqueta));
-}
-
-function etiquetaTipoCatalogoBeca(tipo) {
-  return Number(tipo) === 1 ? 'Interna' : 'Externa';
-}
-
 function nombreVisibleCatalogoBeca(fila) {
   return typeof fila.beca == 'string' && fila.beca.trim() !== ''
     ? fila.beca
@@ -93,206 +109,86 @@ function nombreVisibleCatalogoBeca(fila) {
 
 function cancelarEdicionCatalogoBeca() {
   filaCatalogoBecaEnEdicion = null;
-  $('#beca_catalogo_nombre').val('');
-  $('#beca_catalogo_tipo').val(String(tipoCatalogoBecaActivo));
-  $('#beca_catalogo_guardar').text('Agregar');
-  $('#beca_catalogo_cancelar').addClass('d-none');
+  $('#oculto').val('');
+  $('#dato_lista').val('');
+  $('#agregar_lista').val('Agregar');
+  $('#canc_edit').remove();
+}
+
+function catalogoBecaVisible(tipo) {
+  return $('#dato_lista').attr('name') === (tipo === 1 ? 'bec_int' : 'bec_ext');
 }
 
 function cargarCatalogoBeca() {
+  const tipoSolicitado = tipoCatalogoBecaActivo;
   solicitarCatalogoBeca({
     op: 'catalog-list',
-    tipo_beca: String(tipoCatalogoBecaActivo)
+    tipo_beca: String(tipoSolicitado)
   }, false, function (response) {
+    if (!catalogoBecaVisible(tipoSolicitado)) return;
     if (!Array.isArray(response.datos)) {
-      mostrarMensajeCatalogoBeca(
-        'El listado del catálogo de Becas no es válido.',
-        'danger'
-      );
+      mostrarMensajeCatalogoBeca('La respuesta del catálogo de Becas no es válida.', 'danger');
       return;
     }
-
     filasCatalogoBeca = response.datos;
     renderizarCatalogoBeca();
   });
 }
 
-function operarCatalogoBeca(fila, operacion, confirmacion, datosAdicionales) {
-  if (!window.confirm(confirmacion)) {
-    return;
-  }
-
-  const datos = $.extend({
-    op: operacion,
-    id_nombre_beca: String(fila.id_nom_beca)
-  }, datosAdicionales || {});
-
-  solicitarCatalogoBeca(datos, true, function (response) {
-    mostrarMensajeCatalogoBeca(response.mensaje, 'success');
-    cancelarEdicionCatalogoBeca();
-    cargarCatalogoBeca();
+function eliminarCatalogoBeca(fila) {
+  const tipoSolicitado = tipoCatalogoBecaActivo;
+  confirmarEliminacion({
+    tipo: 'Beca',
+    nombre: nombreVisibleCatalogoBeca(fila),
+    detalle: 'Se eliminará la opción conservando como Sin asignar sus '
+      + String(Number(fila.referencias) || 0) + ' referencia(s) histórica(s).',
+    onConfirm: function () {
+      const datos = {
+        op: 'catalog-delete',
+        id_nombre_beca: String(fila.id_nom_beca)
+      };
+      solicitarCatalogoBeca(datos, true, function (response) {
+        if (!catalogoBecaVisible(tipoSolicitado)) return;
+        mostrarMensajeCatalogoBeca(response.mensaje, 'success');
+        cancelarEdicionCatalogoBeca();
+        cargarCatalogoBeca();
+        subirAlInicioLista();
+      });
+    }
   });
 }
 
 function editarCatalogoBeca(fila) {
   filaCatalogoBecaEnEdicion = fila;
-  $('#beca_catalogo_nombre').val(fila.beca);
-  $('#beca_catalogo_tipo').val(String(fila.tipo_beca));
-  $('#beca_catalogo_guardar').text('Guardar');
-  $('#beca_catalogo_cancelar').removeClass('d-none');
+  editarLista(fila.id_nom_beca, fila.beca);
+  mostrarCancelarLista(cancelarEdicionCatalogoBeca);
 }
 
 function renderizarCatalogoBeca() {
-  const $lista = $('#beca_catalogo_lista').empty();
-
-  const destinosAprobados = filasCatalogoBeca.filter(function (fila) {
-    return fila.estado_catalogo === 'APROBADA';
-  });
-
+  const $lista = $('#listas').empty();
   if (filasCatalogoBeca.length === 0) {
-    $lista.append(
-      $('<li>', { class: 'list-group-item text-muted' })
-        .text('No hay entradas de Beca para este tipo.')
-    );
+    $lista.append($('<li>', { class: 'list-group-item text-muted' })
+      .text('No hay entradas de Beca para este tipo.'));
     return;
   }
-
   filasCatalogoBeca.forEach(function (fila) {
-    const id = Number(fila.id_nom_beca);
     const nombre = nombreVisibleCatalogoBeca(fila);
-    const estado = String(fila.estado_catalogo || '');
-    const referencias = Number(fila.referencias) || 0;
-
-    const proponente = typeof fila.proponente == 'string'
-      && fila.proponente.trim() !== ''
-      ? fila.proponente.trim()
-      : 'Sin proponente';
-
     const $item = $('<li>', { class: 'list-group-item' });
+    const $fila = $('<div>', { class: 'row justify-content-between' });
+    const $etiqueta = $('<div>', { class: 'col-auto' }).text(nombre);
+    const $acciones = $('<div>', { class: 'col-auto p-0 m-0' });
 
-    const $cabecera = $('<div>', {
-      class: 'd-flex justify-content-between gap-2 flex-wrap'
-    });
-
-    const $acciones = $('<div>', {
-      class: 'd-flex gap-2 flex-wrap mt-2'
-    });
-
-    $cabecera
-      .append($('<span>', { class: 'fw-bold' }).text(nombre))
-      .append(
-        $('<span>', { class: 'badge bg-secondary' })
-          .text(etiquetaTipoCatalogoBeca(fila.tipo_beca) + ' · ' + estado)
-      );
-
-    $item
-      .append($cabecera)
-      .append(
-        $('<div>', { class: 'small text-muted mt-1' }).text(
-          'Proponente: ' + proponente
-          + ' · Becas referenciadas: ' + String(referencias)
-        )
-      );
-
-    $('<button>', {
-      type: 'button',
-      class: 'btn btn-sm btn-outline-dark'
-    })
-      .text('Editar')
-      .on('click', function () {
-        editarCatalogoBeca(fila);
-      })
-      .appendTo($acciones);
-
-    if (estado === 'PENDIENTE') {
-      $('<button>', {
-        type: 'button',
-        class: 'btn btn-sm btn-outline-success'
-      })
-        .text('Aprobar')
-        .on('click', function () {
-          operarCatalogoBeca(
-            fila,
-            'catalog-approve',
-            '¿Aprobar la entrada "' + nombre + '"?'
-          );
-        })
-        .appendTo($acciones);
+    $('<button>', { type: 'button', class: 'btn btn-link link-success btn-sm' })
+      .text('Editar').on('click', function () { editarCatalogoBeca(fila); }).appendTo($acciones);
+    {
+      $('<button>', { type: 'button', class: 'btn btn-link link-danger btn-sm' })
+        .text('Eliminar').on('click', function () {
+          eliminarCatalogoBeca(fila);
+        }).appendTo($acciones);
     }
+    $fila.append($etiqueta).append($acciones);
+    $item.append($fila);
 
-    if (estado !== 'INACTIVA') {
-      $('<button>', {
-        type: 'button',
-        class: 'btn btn-sm btn-outline-danger'
-      })
-        .text('Inactivar')
-        .on('click', function () {
-          operarCatalogoBeca(
-            fila,
-            'catalog-inactivate',
-            '¿Inactivar la entrada "' + nombre + '"? '
-              + 'Se conservarán sus ' + String(referencias)
-              + ' referencia(s) histórica(s).'
-          );
-        })
-        .appendTo($acciones);
-    }
-
-    const destinos = destinosAprobados.filter(function (destino) {
-      return Number(destino.id_nom_beca) !== id;
-    });
-
-    if (destinos.length > 0) {
-      const $destino = $('<select>', {
-        class: 'form-select form-select-sm',
-        'aria-label': 'Destino aprobado para unificar'
-      });
-
-      agregarOpcionCatalogoBeca($destino, '', 'Destino aprobado…');
-
-      destinos.forEach(function (destino) {
-        agregarOpcionCatalogoBeca(
-          $destino,
-          String(destino.id_nom_beca),
-          nombreVisibleCatalogoBeca(destino)
-        );
-      });
-
-      $acciones.append($destino);
-
-      $('<button>', {
-        type: 'button',
-        class: 'btn btn-sm btn-outline-primary'
-      })
-        .text('Unificar')
-        .on('click', function () {
-          const idDestino = $destino.val();
-
-          if (idDestino === '' || Number(idDestino) === id) {
-            mostrarMensajeCatalogoBeca(
-              'Seleccione un destino aprobado distinto del origen.',
-              'danger'
-            );
-            return;
-          }
-
-          const destino = destinos.find(function (filaDestino) {
-            return Number(filaDestino.id_nom_beca) === Number(idDestino);
-          });
-
-          operarCatalogoBeca(
-            fila,
-            'catalog-unify',
-            '¿Unificar "' + nombre + '" con "'
-              + nombreVisibleCatalogoBeca(destino) + '"? '
-              + 'Se reasignarán ' + String(referencias) + ' Beca(s).',
-            { destino: String(idDestino) }
-          );
-        })
-        .appendTo($acciones);
-    }
-
-    $item.append($acciones);
     $lista.append($item);
   });
 }
@@ -300,124 +196,32 @@ function renderizarCatalogoBeca() {
 function abrirCatalogoBeca(tipo) {
   tipoCatalogoBecaActivo = tipo;
   filasCatalogoBeca = [];
-  filaCatalogoBecaEnEdicion = null;
-
-  const $contenedor = $('#beca_catalogo')
-    .empty()
-    .removeClass('d-none')
-    .show();
-
-  const $formulario = $('<form>', {
-    id: 'beca_catalogo_form',
-    class: 'mb-3'
-  });
-
-  const $grupo = $('<div>', {
-    class: 'input-group'
-  });
-
-  const $tipo = $('<select>', {
-    id: 'beca_catalogo_tipo',
-    class: 'form-select',
-    'aria-label': 'Tipo de Beca'
-  });
-
-  agregarOpcionCatalogoBeca($tipo, '1', 'Interna');
-  agregarOpcionCatalogoBeca($tipo, '2', 'Externa');
-
-  $tipo.val(String(tipo));
-
-  $grupo
-    .append(
-      $('<input>', {
-        type: 'text',
-        id: 'beca_catalogo_nombre',
-        class: 'form-control',
-        maxlength: 80,
-        placeholder: 'Nombre de Beca'
-      })
-    )
-    .append($tipo)
-    .append(
-      $('<button>', {
-        type: 'submit',
-        id: 'beca_catalogo_guardar',
-        class: 'btn btn-outline-dark'
-      }).text('Agregar')
-    )
-    .append(
-      $('<button>', {
-        type: 'button',
-        id: 'beca_catalogo_cancelar',
-        class: 'btn btn-outline-secondary d-none'
-      })
-        .text('Cancelar')
-        .on('click', cancelarEdicionCatalogoBeca)
-    );
-
-  $formulario
-    .append($grupo)
-    .on('submit', function (event) {
-      event.preventDefault();
-
-      const nombre = $('#beca_catalogo_nombre').val();
-      const tipoSeleccionado = $('#beca_catalogo_tipo').val();
-      const editando = filaCatalogoBecaEnEdicion !== null;
-
-      const datos = {
-        op: editando ? 'catalog-update' : 'catalog-create',
-        nombre: nombre,
-        tipo_beca: tipoSeleccionado
-      };
-
-      let confirmacion = '¿Crear esta entrada oficial de Beca?';
-
-      if (editando) {
-        datos.id_nombre_beca = String(
-          filaCatalogoBecaEnEdicion.id_nom_beca
-        );
-
-        confirmacion =
-          '¿Actualizar esta entrada? La normalización afecta a '
-          + String(Number(filaCatalogoBecaEnEdicion.referencias) || 0)
-          + ' Beca(s) referenciada(s).';
-      }
-
-      if (!window.confirm(confirmacion)) {
-        return;
-      }
-
-      solicitarCatalogoBeca(datos, true, function (response) {
-        mostrarMensajeCatalogoBeca(response.mensaje, 'success');
-        cancelarEdicionCatalogoBeca();
-        cargarCatalogoBeca();
-      });
-    });
-
-  $contenedor
-    .append(
-      $('<h4>', {
-        class: 'mb-3'
-      }).text(
-        tipo === 1 ? 'Becas Internas' : 'Becas Externas'
-      )
-    )
-    .append(
-      $('<div>', {
-        id: 'beca_catalogo_mensaje',
-        class: 'alert d-none',
-        role: 'alert'
-      })
-    )
-    .append($formulario)
-    .append(
-      $('<ul>', {
-        id: 'beca_catalogo_lista',
-        class: 'list-group'
-      })
-    );
-
+  cancelarEdicionCatalogoBeca();
+  $('#listas').empty();
   cargarCatalogoBeca();
+}
+
+function guardarCatalogoBeca() {
+  const tipoSolicitado = tipoCatalogoBecaActivo;
+  const editando = filaCatalogoBecaEnEdicion !== null;
+  const datos = {
+    op: editando ? 'catalog-update' : 'catalog-create',
+    nombre: $('#dato_lista').val().trim(),
+    tipo_beca: String(tipoSolicitado)
+  };
+  if (datos.nombre === '') {
+    mostrarMensajeCatalogoBeca('Ingrese el nombre de la Beca.', 'danger');
+    return;
+  }
+  if (editando) {
+    datos.id_nombre_beca = String(filaCatalogoBecaEnEdicion.id_nom_beca);
+  }
+  solicitarCatalogoBeca(datos, true, function (response) {
+    if (!catalogoBecaVisible(tipoSolicitado)) return;
+    mostrarMensajeCatalogoBeca(response.mensaje, 'success');
+    cancelarEdicionCatalogoBeca();
+    cargarCatalogoBeca();
+  });
 }
 
 function insertUpdate(url, dato_lista) {// funcion para llamar ajax;
@@ -500,7 +304,10 @@ function eliminarFinanciamiento(id, descripcion) {
             mensaje: response.mensaje,
             tipo: response.ok ? 'success' : 'danger'
           });
-          if (response.ok) cargarListaAdministrativa('financ');
+          if (response.ok) {
+            cargarListaAdministrativa('financ');
+            subirAlInicioLista();
+          }
         },
         error: function (xhr) {
           const response = xhr.responseJSON;
@@ -521,14 +328,13 @@ function clickListas(nom) {
   $('#dato_lista').attr('name', nom);
   click();
 
+  filaCatalogoBecaEnEdicion = null;
+  $('#mnsj_row_listas').addClass('d-none').hide();
+  $('#tabla-listas').show();
   if (nom == 'bec_int' || nom == 'bec_ext') {
-    $('#tabla-listas').hide();
     abrirCatalogoBeca(nom == 'bec_int' ? 1 : 2);
     return;
   }
-
-  $('#beca_catalogo').addClass('d-none').hide().empty();
-  $('#tabla-listas').show();
 
   if (nom == 'pueb') {
     cargarListas('pueb');
@@ -571,6 +377,7 @@ function eliminarInstitucion(id, descripcion) {
           });
           if (response.ok) {
             cargarListaAdministrativa('inst');
+            subirAlInicioLista();
           }
         },
         error: function (xhr) {
@@ -670,15 +477,10 @@ $(document).ready(function () {
     id_edit = $(this).attr('id');
     nombre = $(this).attr('name');
     editarLista(id_edit, nombre);
-    $('#canc_edit').remove();
-    $('#grp-btn').append("<input type='button' class='btn btn-outline-dark input-group-text' id='canc_edit' value='Cancelar'></input>");      // '<input type="button" class='btn btn-outline-dark input-group-text' id="canc_edit" value="Cancelar"></input>'
-    $('#canc_edit').click(function () {
-      $('#agregar_lista').prop('value', 'Agregar');
-      $('#canc_edit').remove();
-      $('#dato_lista').val('');
-
-
-    })
+    mostrarCancelarLista(function () {
+      $('#agregar_lista').val('Agregar');
+      click();
+    });
 
   })
   //link eliminar por id
@@ -699,6 +501,11 @@ $(document).ready(function () {
   })
   $('#form_lista').submit(function (e) {
     e.preventDefault();
+    const tipoLista = $('#dato_lista').attr('name');
+    if (tipoLista === 'bec_int' || tipoLista === 'bec_ext') {
+      guardarCatalogoBeca();
+      return;
+    }
     if($('#dato_lista').val()==''){
 
     }else{

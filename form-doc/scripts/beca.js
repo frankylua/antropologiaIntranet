@@ -135,20 +135,19 @@
             }
 
             (respuesta.datos || []).forEach(function (fila) {
-                const sufijo = fila.estado_catalogo === 'PENDIENTE'
-                    ? ' (pendiente)'
-                    : '';
 
                 $('<option>', {
                     value: String(fila.id_nom_beca),
-                    text: `${String(fila.beca)}${sufijo}`
+                    text: String(fila.beca)
                 }).appendTo($selector);
             });
 
             if (seleccionada && seleccionada.id) {
                 const id = String(seleccionada.id);
 
-                if ($selector.find(`option[value="${id}"]`).length === 0) {
+                if ($selector.find(`option[value="${id}"]`).length === 0
+                    && String(seleccionada.nombre || '').trim().toLowerCase() !== 'sin asignar'
+                    && !(window.CatalogReferencesUI && window.CatalogReferencesUI.technical('nombre_beca', id))) {
                     $('<option>', {
                         value: id,
                         text: `${String(seleccionada.nombre || 'Beca histórica')} (histórica)`
@@ -237,42 +236,42 @@
             $('<option>', { value: '', text: 'Seleccione un tipo primero' })
         ).appendTo($colNombre);
 
-        if (!edicion && !esGlobal) {
+        {
             const $check = $('<div>', { class: 'form-check mt-2' }).appendTo($colNombre);
 
             $('<input>', {
                 class: 'form-check-input',
                 type: 'checkbox',
-                id: 'beca_propuesta_activa'
+                id: 'beca_nombre_nuevo_activa'
             }).appendTo($check);
 
             $('<label>', {
                 class: 'form-check-label',
-                for: 'beca_propuesta_activa',
-                text: 'Agregar otra Beca'
+                for: 'beca_nombre_nuevo_activa',
+                text: 'Agregar un nombre de beca'
             }).appendTo($check);
 
-            const $filaPropuesta = $('<div>', {
+            const $filaNombreNuevo = $('<div>', {
                 class: 'row d-none',
-                id: 'beca_propuesta_fila'
+                id: 'beca_nombre_nuevo_fila'
             }).appendTo($formulario);
 
-            const $colPropuesta = $('<div>', {
+            const $colNombreNuevo = $('<div>', {
                 class: 'col-md-6 mb-3'
-            }).appendTo($filaPropuesta);
+            }).appendTo($filaNombreNuevo);
 
             $('<label>', {
                 class: 'form-label',
-                for: 'beca_propuesta',
-                text: 'Nombre propuesto'
-            }).appendTo($colPropuesta);
+                for: 'beca_nombre_nuevo',
+                text: 'Nuevo nombre de beca'
+            }).appendTo($colNombreNuevo);
 
             $('<input>', {
                 class: 'form-control',
                 type: 'text',
-                id: 'beca_propuesta',
+                id: 'beca_nombre_nuevo',
                 maxlength: 80
-            }).appendTo($colPropuesta);
+            }).appendTo($colNombreNuevo);
         }
 
         const $filaDatos = $('<div>', { class: 'row' }).appendTo($formulario);
@@ -393,12 +392,6 @@
                 text: 'BECA'
             }).appendTo($celdaTitulo);
 
-            if (beca.estado_catalogo && beca.estado_catalogo !== 'APROBADA') {
-                $('<span>', {
-                    class: 'badge bg-secondary ms-2',
-                    text: String(beca.estado_catalogo)
-                }).appendTo($titulo);
-            }
 
             const $botones = $('<th>', {
                 class: 'row justify-content-end ps-0 botones'
@@ -485,7 +478,7 @@
 
     function datosFormulario() {
         const tipo = String($('#beca_tipo').val() || '');
-        const propuestaActiva = $('#beca_propuesta_activa').is(':checked');
+        const nombreNuevoActivo = $('#beca_nombre_nuevo_activa').is(':checked');
 
         const datos = {
             tipo_beca: tipo,
@@ -509,11 +502,11 @@
             return null;
         }
 
-        if (propuestaActiva) {
-            datos.nuevo_nombre = String($('#beca_propuesta').val() || '').trim();
+        if (nombreNuevoActivo) {
+            datos.nuevo_nombre = String($('#beca_nombre_nuevo').val() || '').trim();
 
             if (!datos.nuevo_nombre || Array.from(datos.nuevo_nombre).length > 80) {
-                mensaje('Ingrese un nombre propuesto de hasta 80 caracteres.', 'danger');
+                mensaje('Ingrese un nombre de Beca de hasta 80 caracteres.', 'danger');
                 return null;
             }
         } else {
@@ -544,21 +537,21 @@
     });
 
     $(document).on('change', '#beca_tipo', function () {
-        $('#beca_propuesta_activa').prop('checked', false).trigger('change');
+        $('#beca_nombre_nuevo_activa').prop('checked', false).trigger('change');
         cargarOpciones(String($(this).val() || ''));
     });
 
-    $(document).on('change', '#beca_propuesta_activa', function () {
+    $(document).on('change', '#beca_nombre_nuevo_activa', function () {
         const activa = $(this).is(':checked');
 
-        $('#beca_propuesta_fila').toggleClass('d-none', !activa);
+        $('#beca_nombre_nuevo_fila').toggleClass('d-none', !activa);
         $('#beca_nombre').prop('disabled', activa);
 
         if (activa) {
             $('#beca_nombre').val('');
-            $('#beca_propuesta').trigger('focus');
+            $('#beca_nombre_nuevo').trigger('focus');
         } else {
-            $('#beca_propuesta').val('');
+            $('#beca_nombre_nuevo').val('');
         }
     });
 

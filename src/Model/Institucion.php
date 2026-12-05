@@ -6,12 +6,22 @@ class Institucion {
     public function __construct(){
     }
     public function insertar($nombre){
-        $sql="INSERT INTO institucion (id_inst,inst) VALUES (NULL,'$nombre')";
-        return ejecutarEscritura($sql);
+        CatalogReferences::assertName((string)$nombre);
+
+        return ejecutarEscritura(
+            'INSERT INTO institucion (inst) VALUES (:nombre)',
+            ['nombre' => $nombre]
+        );
     }
     public function insertarObtenerId($nombre){
-        $sql="INSERT INTO institucion (id_inst,inst) VALUES (NULL,'$nombre')";
-        return obtenerIdConsulta($sql);
+        CatalogReferences::assertName((string)$nombre);
+
+        $resultado = ejecutarEscritura(
+            'INSERT INTO institucion (inst) VALUES (:nombre)',
+            ['nombre' => $nombre],
+            true
+        );
+        return $resultado['idInsertado'];
     }
     public function resolverId(
         int $idInstitucion,
@@ -41,6 +51,7 @@ class Institucion {
         }
 
         $nombre = trim($institucionNueva);
+        CatalogReferences::assertName($nombre);
         if ($nombre === '') {
             throw new \InvalidArgumentException('El nombre de la institución nueva no puede estar vacío.');
         }
@@ -58,8 +69,14 @@ class Institucion {
         return $idInsertado;
     }
     public function editar($id,$nombre){
-        $sql="UPDATE institucion SET inst='$nombre' where id_inst='$id'";
-        return ejecutarEscritura($sql);
+        CatalogReferences::assertName((string)$nombre);
+
+        CatalogReferences::assertEditable('institucion', (int)$id);
+
+        return ejecutarEscritura(
+            'UPDATE institucion SET inst = :nombre WHERE id_inst = :id',
+            ['nombre' => $nombre, 'id' => (int) $id]
+        );
     }
     public function mostrarConsultaOrdenada(){
          //consultar pueblos
@@ -70,36 +87,11 @@ class Institucion {
          $respuesta2=ejecutarConsultaResultados($sql2);
          $respuesta3=ejecutarConsultaResultados($sql3);
          $institutos = array_merge_recursive($respuesta1,$respuesta2,$respuesta3);
-         return $institutos;
+         return CatalogReferences::visible('institucion', $institutos);
 
     }
     public function eliminar($id){
-        $pdo = conexion();
-        $pdo->beginTransaction();
-
-        try {
-            $registro = $pdo->prepare('SELECT id_inst FROM institucion WHERE id_inst = :id FOR UPDATE');
-            $registro->execute(['id' => (int) $id]);
-
-            if ($registro->fetch() === false) {
-                $pdo->rollBack();
-                return ['ok' => false, 'codigo' => 'NO_ENCONTRADO', 'mensaje' => 'La institución no existe'];
-            }
-
-            // Las FK vigentes resuelven sus dependencias mediante ON DELETE CASCADE.
-            $eliminar = $pdo->prepare('DELETE FROM institucion WHERE id_inst = :id');
-            $eliminar->execute(['id' => (int) $id]);
-            $pdo->commit();
-
-            return ['ok' => true, 'codigo' => 'ELIMINADO', 'mensaje' => 'Registro eliminado correctamente'];
-        } catch (\PDOException $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-
-            error_log('[Institucion::eliminar] ' . $e->getMessage());
-            return ['ok' => false, 'codigo' => 'ERROR_ELIMINACION', 'mensaje' => 'No fue posible eliminar el registro'];
-        }
+        return CatalogReferences::removeResult('institucion', (int)$id);
     }
 }
 ?>

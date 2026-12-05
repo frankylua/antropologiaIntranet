@@ -296,6 +296,9 @@ try {
         $pdo->rollBack();
     }
     responderPasantia(400, 'VALIDACION_INVALIDA', 'La institución indicada debe existir.');
+} catch (\DomainException $error) {
+    if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+    responderPasantia(422, 'REFERENCIA_INVALIDA', 'Seleccione una opción vigente del catálogo.');
 } catch (PDOException $error) {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();

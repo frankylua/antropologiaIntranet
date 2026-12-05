@@ -9,6 +9,7 @@ require 'validaciones.php';
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
+\App\Security\CrudCsrf::enforce('institucion');
 
 /** @param array<string, mixed> $payload */
 function responderInstitucion(int $estadoHttp, array $payload): void
@@ -46,6 +47,16 @@ function usuarioContextualInstitucion(): int
     return $usuario > 0 ? $usuario : 0;
 }
 
+if (in_array($_POST['op'] ?? null, ['insert', 'insert-update'], true)
+    && (!isset($_POST['nombre']) || !is_string($_POST['nombre']))) {
+    responderInstitucion(400, [
+        'ok' => false,
+        'codigo' => 'DATOS_INVALIDOS',
+        'mensaje' => 'El nombre de la institución debe ser texto.',
+    ]);
+    exit;
+}
+
 $institucion = new Institucion();
 $nombre = isset($_POST['nombre']) ? $_POST['nombre'] : '';
 $idInst = isset($_POST['id']) ? (int) limpiar_datos($_POST['id']) : 0;
@@ -53,6 +64,7 @@ $usuarioSolicitado = isset($_POST['usuario']) ? (int) $_POST['usuario'] : 0;
 $contexto = isset($_POST['contexto']) && is_string($_POST['contexto']) ? $_POST['contexto'] : '';
 $op = isset($_POST['op']) ? $_POST['op'] : '';
 
+try {
 switch ($op) {
     case 'insert':
         if (!Authorization::hasAny(['admin', 'comite'])) {
@@ -130,10 +142,14 @@ switch ($op) {
         }
 
         $resultado = $institucion->eliminar($idInst);
-        if ($resultado['ok'] === false && $resultado['codigo'] === 'ERROR_ELIMINACION') {
-            http_response_code(500);
-        }
+        if (!$resultado['ok']) { http_response_code($resultado['codigo']==='ERROR_ELIMINACION'?500:409); }
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($resultado, JSON_UNESCAPED_UNICODE);
         break;
+}
+} catch (\DomainException $error) {
+    http_response_code(409);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok'=>false,'codigo'=>$error->getMessage(),
+        'mensaje'=>'Este registro del sistema está protegido y no puede modificarse.'], JSON_UNESCAPED_UNICODE);
 }

@@ -139,18 +139,6 @@ function fechaBeca(mixed $value, string $field): string
     return $fecha;
 }
 
-function estadoCatalogoBeca(mixed $value): string
-{
-    if (!is_string($value) || !in_array($value, [
-        Beca::ESTADO_APROBADA,
-        Beca::ESTADO_PENDIENTE,
-        Beca::ESTADO_INACTIVA,
-    ], true)) {
-        fallarBeca(422, 'ESTADO_INVALIDO', 'El estado de catálogo solicitado no está permitido.');
-    }
-    return $value;
-}
-
 function usuarioSolicitadoBeca(): ?int
 {
     if (!array_key_exists('usuario', $_POST) || $_POST['usuario'] === '') {
@@ -233,17 +221,14 @@ function datosBeca(Beca $beca, array $actor, ?array $actual = null): array
     }
 
     $tieneId = array_key_exists('id_nombre_beca', $_POST) && $_POST['id_nombre_beca'] !== '';
+    if (array_key_exists('nuevo_nombre', $_POST) && !is_string($_POST['nuevo_nombre'])) {
+        fallarBeca(400, 'NOMBRE_INVALIDO', 'El nombre de la Beca debe ser texto.');
+    }
     $tieneNombre = array_key_exists('nuevo_nombre', $_POST) && trim((string) $_POST['nuevo_nombre']) !== '';
     if ($tieneId === $tieneNombre) {
-        fallarBeca(422, 'CATALOGO_INVALIDO', 'Debe seleccionar un nombre o ingresar una propuesta nueva.');
+        fallarBeca(422, 'CATALOGO_INVALIDO', 'Debe seleccionar un nombre o ingresar uno nuevo.');
     }
     if ($tieneNombre) {
-        if ($actual !== null) {
-            fallarBeca(422, 'PROPUESTA_EN_UPDATE_NO_PERMITIDA', 'Para editar debe seleccionar una entrada disponible del catálogo.');
-        }
-        if ($actor['global']) {
-            fallarBeca(403, 'PROPUESTA_NO_PERMITIDA', 'Admin y Comité deben crear primero una entrada oficial en Editar listas.');
-        }
         return [
             'tipo' => $tipo,
             'institucion' => $institucion,
@@ -263,8 +248,7 @@ function datosBeca(Beca $beca, array $actor, ?array $actual = null): array
         && isset($actual['nom_beca'])
         && (int) $actual['nom_beca'] === $idNombreBeca
         && (int) $catalogo['tipo_beca'] === $tipo;
-    $proponente = $actor['global'] ? null : $actor['usuario'];
-    if (!$esCatalogoActual && !$beca->catalogoSeleccionable($catalogo, $tipo, $proponente)) {
+    if (!$esCatalogoActual && !$beca->catalogoSeleccionable($catalogo, $tipo)) {
         fallarBeca(422, 'CATALOGO_NO_SELECCIONABLE', 'El nombre de Beca no está disponible para esta operación.');
     }
     return [
@@ -288,7 +272,7 @@ function exigirAdministracionCatalogo(array $actor): void
 /** @param array<string,mixed> $fila @return array<string,mixed> */
 function becaPublica(array $fila): array
 {
-    unset($fila['alumno'], $fila['propuesto_por']);
+    unset($fila['alumno']);
     return $fila;
 }
 
@@ -303,7 +287,7 @@ try {
     if (!in_array($op, [
         'create', 'list', 'detail', 'update', 'delete', 'options',
         'catalog-list', 'catalog-create', 'catalog-update',
-        'catalog-approve', 'catalog-unify', 'catalog-inactivate',
+        'catalog-delete',
     ], true)) {
         fallarBeca(400, 'OPERACION_INVALIDA', 'La operación solicitada no es válida.');
     }
@@ -324,7 +308,7 @@ try {
         responderBeca(200, [
             'ok' => true,
             'codigo' => 'OPCIONES_OBTENIDAS',
-            'datos' => $beca->listarOpcionesCatalogo($tipo, $actor['global'] ? null : $actor['usuario']),
+            'datos' => $beca->listarOpcionesCatalogo($tipo),
             'mensaje' => 'Opciones de Beca obtenidas correctamente.',
         ]);
     }
@@ -334,8 +318,7 @@ try {
         if (array_key_exists('tipo_beca', $_POST) || array_key_exists('tipo', $_POST)) {
             $tipo = tipoBeca($_POST['tipo_beca'] ?? $_POST['tipo']);
         }
-        $estado = isset($_POST['estado']) && $_POST['estado'] !== '' ? estadoCatalogoBeca($_POST['estado']) : null;
-        responderBeca(200, ['ok' => true, 'codigo' => 'CATALOGO_OBTENIDO', 'datos' => $beca->listarCatalogo($tipo, $estado), 'mensaje' => 'Catálogo de Becas obtenido correctamente.']);
+        responderBeca(200, ['ok' => true, 'codigo' => 'CATALOGO_OBTENIDO', 'datos' => $beca->listarCatalogo($tipo), 'mensaje' => 'Catálogo de Becas obtenido correctamente.']);
     }
 
     exigirCsrfBeca();
@@ -344,7 +327,7 @@ try {
         $usuario = usuarioObjetivoBeca($actor, $beca);
         $datos = datosBeca($beca, $actor);
         $resultado = $datos['nuevo_nombre'] !== null
-            ? $beca->crearBecaConPropuesta($usuario, $datos['nuevo_nombre'], $datos['tipo'], $datos['institucion'], $datos['fecha_inicio'], $datos['fecha_termino'])
+            ? $beca->guardarBecaConNombre($usuario, $datos['nuevo_nombre'], $datos['tipo'], $datos['institucion'], $datos['fecha_inicio'], $datos['fecha_termino'])
             : $beca->crearBeca($usuario, (int) $datos['id_nombre_beca'], $datos['institucion'], $datos['fecha_inicio'], $datos['fecha_termino']);
         $idInsertado = isset($resultado['idInsertado']) ? (int) $resultado['idInsertado'] : 0;
         if ((int) $resultado['filasAfectadas'] !== 1 || $idInsertado <= 0) {
@@ -369,7 +352,12 @@ try {
         if ($sinCambios) {
             responderBeca(200, ['ok' => true, 'codigo' => 'BECA_SIN_CAMBIOS', 'datos' => ['id_beca' => $idBeca, 'cambios' => false], 'mensaje' => 'La Beca ya contiene esos datos.']);
         }
-        $resultado = $beca->actualizarBeca($idBeca, $autorizada['propietario'], (int) $datos['id_nombre_beca'], $datos['institucion'], $datos['fecha_inicio'], $datos['fecha_termino']);
+        $resultado = $datos['nuevo_nombre'] !== null
+            ? $beca->guardarBecaConNombre($autorizada['propietario'], $datos['nuevo_nombre'], $datos['tipo'], $datos['institucion'], $datos['fecha_inicio'], $datos['fecha_termino'], $idBeca)
+            : $beca->actualizarBeca($idBeca, $autorizada['propietario'], (int) $datos['id_nombre_beca'], $datos['institucion'], $datos['fecha_inicio'], $datos['fecha_termino']);
+        if ($datos['nuevo_nombre'] !== null && (int) $resultado['filasAfectadas'] === 0) {
+            responderBeca(200, ['ok' => true, 'codigo' => 'BECA_SIN_CAMBIOS', 'datos' => ['id_beca' => $idBeca, 'cambios' => false], 'mensaje' => 'La Beca ya contiene esos datos.']);
+        }
         if ((int) $resultado['filasAfectadas'] !== 1) {
             fallarBeca(409, 'BECA_NO_ACTUALIZADA', 'No fue posible confirmar la actualización de la Beca.');
         }
@@ -393,18 +381,21 @@ try {
         if ($beca->buscarCoincidenciasCatalogo($nombre, $tipo) !== []) {
             fallarBeca(409, 'CATALOGO_DUPLICADO', 'Ya existe una entrada equivalente para ese tipo de Beca.');
         }
-        $resultado = $beca->crearCatalogoOficial($nombre, $tipo);
+        $resultado = $beca->crearNombreCatalogo($nombre, $tipo);
         $idInsertado = isset($resultado['idInsertado']) ? (int) $resultado['idInsertado'] : 0;
         if ((int) $resultado['filasAfectadas'] !== 1 || $idInsertado <= 0) {
             throw new RuntimeException('La creación no afectó exactamente una entrada de catálogo.');
         }
-        responderBeca(201, ['ok' => true, 'codigo' => 'CATALOGO_CREADO', 'datos' => ['id_nom_beca' => $idInsertado], 'mensaje' => 'Nombre de Beca oficial creado correctamente.']);
+        responderBeca(201, ['ok' => true, 'codigo' => 'CATALOGO_CREADO', 'datos' => ['id_nom_beca' => $idInsertado], 'mensaje' => 'Nombre de Beca creado correctamente.']);
     }
 
     $idNombreBeca = enteroPositivoBeca($_POST['id_nombre_beca'] ?? $_POST['id'] ?? null, 'id_nombre_beca');
     $catalogo = $beca->obtenerNombreBeca($idNombreBeca);
     if ($catalogo === null) {
         fallarBeca(404, 'CATALOGO_NO_ENCONTRADO', 'La entrada de catálogo indicada no existe.');
+    }
+    if (\App\Model\CatalogReferences::technical('nombre_beca',$idNombreBeca)) {
+        fallarBeca(409,'REGISTRO_SISTEMA_PROTEGIDO','Este registro del sistema está protegido.');
     }
     if ($op === 'catalog-update') {
         $nombre = nombreCatalogoBeca($_POST['nombre'] ?? null);
@@ -421,38 +412,13 @@ try {
         }
         responderBeca(200, ['ok' => true, 'codigo' => 'CATALOGO_ACTUALIZADO', 'datos' => ['id_nom_beca' => $idNombreBeca, 'referencias' => $beca->contarReferenciasCatalogo($idNombreBeca), 'cambios' => true], 'mensaje' => 'Entrada de catálogo actualizada correctamente.']);
     }
-    if ($op === 'catalog-approve') {
-        if ($catalogo['estado_catalogo'] !== Beca::ESTADO_PENDIENTE) {
-            fallarBeca(409, 'TRANSICION_INVALIDA', 'Sólo una entrada pendiente puede aprobarse.');
-        }
-        $nombre = nombreCatalogoBeca($catalogo['beca']);
-        $tipo = tipoBeca($catalogo['tipo_beca']);
-        foreach ($beca->buscarCoincidenciasCatalogo($nombre, $tipo, $idNombreBeca) as $coincidencia) {
-            if ($coincidencia['estado_catalogo'] === Beca::ESTADO_APROBADA) {
-                fallarBeca(409, 'CATALOGO_DUPLICADO', 'Existe una entrada aprobada equivalente; debe unificar en lugar de aprobar.');
-            }
-        }
-        $resultado = $beca->aprobarCatalogo($idNombreBeca);
-        if ((int) $resultado['filasAfectadas'] !== 1) {
-            fallarBeca(409, 'CATALOGO_NO_APROBADO', 'No fue posible confirmar la aprobación del catálogo.');
-        }
-        responderBeca(200, ['ok' => true, 'codigo' => 'CATALOGO_APROBADO', 'datos' => ['id_nom_beca' => $idNombreBeca], 'mensaje' => 'Entrada de catálogo aprobada correctamente.']);
+    if ($op === 'catalog-delete') {
+        $resultado=$beca->eliminarCatalogo($idNombreBeca);
+        if (!$resultado['ok']) fallarBeca(409,$resultado['codigo'],$resultado['mensaje']);
+        responderBeca(200,['ok'=>true,'codigo'=>'CATALOGO_ELIMINADO','datos'=>[
+            'id_nom_beca'=>$idNombreBeca,'referencias_reasignadas'=>$resultado['referencias_reasignadas']],
+            'mensaje'=>$resultado['mensaje']]);
     }
-    if ($op === 'catalog-inactivate') {
-        if ($catalogo['estado_catalogo'] === Beca::ESTADO_INACTIVA) {
-            responderBeca(200, ['ok' => true, 'codigo' => 'CATALOGO_SIN_CAMBIOS', 'datos' => ['id_nom_beca' => $idNombreBeca, 'cambios' => false], 'mensaje' => 'La entrada de catálogo ya está inactiva.']);
-        }
-        $referencias = $beca->contarReferenciasCatalogo($idNombreBeca);
-        $resultado = $beca->inactivarCatalogo($idNombreBeca);
-        if ((int) $resultado['filasAfectadas'] !== 1) {
-            fallarBeca(409, 'CATALOGO_NO_INACTIVADO', 'No fue posible confirmar la inactivación del catálogo.');
-        }
-        responderBeca(200, ['ok' => true, 'codigo' => 'CATALOGO_INACTIVADO', 'datos' => ['id_nom_beca' => $idNombreBeca, 'referencias' => $referencias], 'mensaje' => 'Entrada de catálogo inactivada correctamente.']);
-    }
-
-    $destino = enteroPositivoBeca($_POST['destino'] ?? null, 'destino');
-    $resultado = $beca->unificarCatalogo($idNombreBeca, $destino);
-    responderBeca(200, ['ok' => true, 'codigo' => 'CATALOGO_UNIFICADO', 'datos' => $resultado, 'mensaje' => 'Entradas de catálogo unificadas correctamente.']);
 } catch (BecaHttpError $error) {
     responderBeca($error->statusCode, ['ok' => false, 'error' => $error->errorCode, 'mensaje' => $error->getMessage()]);
 } catch (DomainException|InvalidArgumentException|UnexpectedValueException $error) {

@@ -263,6 +263,8 @@ class Docente extends Usuario{
     }
 
     public function crearProfesorIntegral(array $datos, int $estadoProfesor): array{
+        CatalogReferences::assignments('usuario',['pueblo'=>(int)$datos['pueblo']>0?$datos['pueblo']:1,'inst_usuario'=>$datos['inst_usuario']]);
+
         if (!in_array($estadoProfesor, [self::ESTADO_PENDIENTE, self::ESTADO_ACEPTADO], true)) {
             return ['ok' => false, 'codigo' => 'ESTADO_PROFESOR_INVALIDO'];
         }
@@ -282,6 +284,7 @@ class Docente extends Usuario{
                 }
             } else {
                 $nuevaInstitucion = trim((string) $datos['nueva_institucion']);
+                CatalogReferences::assertName($nuevaInstitucion);
                 if ($nuevaInstitucion === '') {
                     $conexion->rollBack();
                     return ['ok' => false, 'codigo' => 'INSTITUCION_INVALIDA'];
@@ -405,6 +408,8 @@ class Docente extends Usuario{
     }
 
     public function agregarDocenciaAdministrativa(int $idLogin, array $datos): array{
+        CatalogReferences::assignments('usuario',['pueblo'=>(int)$datos['pueblo']>0?$datos['pueblo']:1,'inst_usuario'=>$datos['inst_usuario']]);
+
         $conexion = conexion();
         $conexion->beginTransaction();
 
@@ -464,6 +469,7 @@ class Docente extends Usuario{
                 }
             } else {
                 $nuevaInstitucion = trim((string) $datos['nueva_institucion']);
+                CatalogReferences::assertName($nuevaInstitucion);
                 if ($nuevaInstitucion === '') {
                     $conexion->rollBack();
                     return ['ok' => false, 'codigo' => 'INSTITUCION_INVALIDA'];
@@ -584,6 +590,8 @@ class Docente extends Usuario{
 
     /** Programa y estado comparten la transacción abierta por el endpoint. */
     public function guardarProgramaDocente(int $usuario, array $input): void {
+        CatalogReferences::assignments('usuario',['inst_usuario'=>$input['instTrab']??0],$usuario);
+
         $pdo=conexion();
         if (!$pdo->inTransaction()) throw new \RuntimeException('TRANSACCION_REQUERIDA');
         $values=[];

@@ -509,6 +509,8 @@ switch ($op) {
                 'id_usuario' => $resultadoCrear['id_usuario'],
                 'mensaje' => 'Usuario guardado correctamente.',
             ]);
+        } catch (\DomainException $error) {
+            responderDocente(422, ['ok'=>false,'error'=>'REFERENCIA_INVALIDA','mensaje'=>'Seleccione una opción vigente del catálogo.']);
         } catch (\Throwable $error) {
             error_log('[DOCENTE_CREATE] ' . get_class($error));
             responderDocente(500, [
@@ -598,6 +600,8 @@ switch ($op) {
                 'correo' => $resultadoTransicion['correo'],
                 'mensaje' => 'Docencia agregada correctamente sobre la cuenta existente.',
             ]);
+        } catch (\DomainException $error) {
+            responderDocente(422, ['ok'=>false,'error'=>'REFERENCIA_INVALIDA','mensaje'=>'Seleccione una opción vigente del catálogo.']);
         } catch (\Throwable $error) {
             error_log('[DOCENCIA_TRANSICION] ' . $error->getMessage());
             responderDocente(500, [

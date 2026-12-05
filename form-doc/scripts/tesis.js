@@ -243,6 +243,8 @@
       mensaje: 'Ingrese una Guía de Cotutela.'
     });
     const data = Object.fromEntries(new FormData(this));
+    data.inst_tesis = String($(this).find('[name="inst_tesis"]').val() || '');
+    data.inst_cot = String($(this).find('[name="inst_cot"]').val() || '');
     data.estudiante_usuario_id = student.id;
     data.estudiante_nombre_externo = student.id ? '' : student.text;
     data.cot_guia_usuario_id = cotGuide.id;

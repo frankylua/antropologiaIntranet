@@ -90,7 +90,7 @@ if (!isset($_SESSION['admin']) && !isset($_SESSION['comite'])) {
     require ('../form-doc/footer.php');
     ?>
     <script src="../js/mensajesCrud.js"></script>
-    <script src="scripts/listas.js"></script>
+    <script src="scripts/listas.js?v=<?= filemtime(__DIR__ . '/scripts/listas.js') ?>"></script>
     <?php
 }
 ob_end_flush();

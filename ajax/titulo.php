@@ -7,6 +7,7 @@ require 'validaciones.php';
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
+\App\Security\CrudCsrf::enforce('titulo');
 $titulo=new Titulo();
 $nombre=isset($_POST['nombre'])?limpiar_datos($_POST['nombre']):"";
 $id_titulo=isset($_POST['id'])?limpiar_datos($_POST['id']):"";
@@ -31,6 +32,7 @@ if($tipo=='doc'){
 $id_titulo=(int)$id_titulo;
 $op=isset($_POST['op'])?$_POST['op']:'';
 
+try {
 switch($op){
     case 'insert':
         if (!Authorization::hasAny(['admin', 'comite'])) {
@@ -106,10 +108,13 @@ switch($op){
             break;
         }
         $resultado = $titulo->eliminar($id_titulo);
-        if ($resultado['ok'] === false && $resultado['codigo'] === 'ERROR_ELIMINACION') {
-            http_response_code(500);
-        }
+        if (!$resultado['ok']) { http_response_code($resultado['codigo']==='ERROR_ELIMINACION'?500:409); }
         echo json_encode($resultado, JSON_UNESCAPED_UNICODE);
         break;
          }
-?>
+} catch (\DomainException $error) {
+    http_response_code(409);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok'=>false,'codigo'=>$error->getMessage(),
+        'mensaje'=>'Este registro del sistema está protegido y no puede modificarse.'], JSON_UNESCAPED_UNICODE);
+}

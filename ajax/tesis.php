@@ -162,6 +162,9 @@ try{
 catch(TE $e){
   out($e->h,$e->c,$e->getMessage());
 }
+catch(\DomainException $e){
+  out(422,'REFERENCIA_INVALIDA','Seleccione una opción vigente del catálogo.');
+}
 catch(PDOException $e){
   error_log('[TESIS] '.$e->getMessage());
   out(500,'ERROR_PERSISTENCIA','Error de persistencia.');

@@ -521,6 +521,9 @@ try {
         'error' => 'INSTITUCION_NO_ENCONTRADA',
         'mensaje' => 'La Institución indicada no existe.',
     ]);
+} catch (\DomainException $error) {
+    if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+    responderPostdoctorado(422, ['ok'=>false,'error'=>'REFERENCIA_INVALIDA','mensaje'=>'Seleccione una opción vigente del catálogo.']);
 } catch (PDOException $error) {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();
