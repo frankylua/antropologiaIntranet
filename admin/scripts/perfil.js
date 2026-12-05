@@ -28,11 +28,11 @@ function mostrarperfil(){
         mostrarMensajePerfil('No fue posible cargar el perfil administrativo.',true);
         return;
       }
-      if(admin.perfil==='docente'){
+      if(admin.perfil==='docente' && Number(admin.estado_profesor)!==4){
         window.location.href='../form-doc/info.docente.php';
         return;
       }
-      const template=`<table class="table">
+      const template=CrudHtml.html`<table class="table">
         <thead>
           <tr><th class="col-5"></th><th></th></tr>
         </thead>
@@ -43,6 +43,12 @@ function mostrarperfil(){
         </tbody>
       </table>`;
       $('#tabla_perfil').html(template);
+      $('#editar_perfil_admin').toggle(admin.perfil!=='docente');
+      if(admin.perfil==='docente'){
+        $('<p>',{class:'text-muted mt-3'})
+          .text('Su perfil Docente está inactivo. Su rol administrativo continúa vigente; esta vista es de solo lectura.')
+          .appendTo('#tabla_perfil');
+      }
     },
     error:function(xhr){
       mostrarMensajePerfil(mensajePerfilRespuesta(xhr,'No fue posible cargar el perfil administrativo.'),true);
@@ -72,6 +78,11 @@ $('#editar_perfil_admin').click(function(){
         return;
       }
       if(admin.perfil==='docente'){
+        if(Number(admin.estado_profesor)===4){
+          verPerfil();
+          mostrarperfil();
+          return;
+        }
         window.location.href='../form-doc/info.docente.php';
         return;
       }

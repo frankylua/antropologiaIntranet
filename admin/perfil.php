@@ -157,18 +157,8 @@ require_once __DIR__ . '/../src/bootstrap/app.php';
 <?php
     require('../form-doc/footer.php')
 ?>
-<script src="scripts/perfil.js"></script>
+<script src="scripts/perfil.js?v=<?= filemtime(__DIR__ . '/scripts/perfil.js') ?>"></script>
 <?php
 }
 ob_end_flush();
 ?>
-    
-    
-        
-       
-    
-       
-        
-
-    
-    

@@ -39,7 +39,7 @@ function mostrarAdmin(){
           : `<button type="button" class="btn btn-link link-success btn-sm agregarDocencia" data-login="${cuenta.id_login}">Agregar Docencia</button>`;
         const accionEditar=conDocencia
           ? (cuenta.es_actor
-              ? '<a class="btn btn-link link-success btn-sm" href="../form-doc/info.docente.php">Mi Perfil</a>'
+              ? '<a class="btn btn-link link-success btn-sm" href="perfil.php">Mi Perfil</a>'
               : `<button type="button" class="btn btn-link link-success btn-sm editarAdmin" data-login="${cuenta.id_login}">Perfil Docente</button>`)
           : `<button type="button" class="btn btn-link link-success btn-sm editarAdmin" data-login="${cuenta.id_login}">Editar</button>`;
         const accionEliminar=cuenta.es_actor

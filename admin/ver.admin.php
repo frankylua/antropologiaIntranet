@@ -151,7 +151,7 @@ if (!isset($_SESSION['admin'])) {
     <?php
     require ('../form-doc/footer.php')
         ?>
-    <script src="scripts/admin.js"></script>
+    <script src="scripts/admin.js?v=<?= filemtime(__DIR__ . '/scripts/admin.js') ?>"></script>
     <?php
 }
 ob_end_flush();

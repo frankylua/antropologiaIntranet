@@ -273,7 +273,7 @@ class Admin extends Login {
         $profesores = [];
         if (count($usuarios) === 1) {
             $consultaProfesor = $conexion->prepare(
-                'SELECT id_profesor FROM profesor WHERE usuario = :id_usuario' . $clausulaBloqueo
+                'SELECT id_profesor, estado_profesor FROM profesor WHERE usuario = :id_usuario' . $clausulaBloqueo
             );
             $consultaProfesor->execute(['id_usuario' => (int) $usuarios[0]['id_usuario']]);
             $profesores = $consultaProfesor->fetchAll();
@@ -314,6 +314,7 @@ class Admin extends Login {
             'rol' => $permisoAdministrativo === self::PERMISO_ADMIN ? 'Admin' : 'Comité',
             'representacion' => 'con_docencia',
             'perfil' => 'docente',
+            'estado_profesor' => (int) $profesores[0]['estado_profesor'],
             'editable' => false,
         ];
     }

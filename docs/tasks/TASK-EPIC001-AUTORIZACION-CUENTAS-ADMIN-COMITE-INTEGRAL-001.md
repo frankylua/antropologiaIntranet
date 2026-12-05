@@ -2,7 +2,11 @@
 
 ## Estado
 
-**REFORMULADA — implementación suspendida, parcialmente reutilizable y autorizada para reanudación.**
+**CERRADA FUNCIONALMENTE EN LOCALHOST — VF-CUENTAS-1 y VF-CUENTAS-2: PASS.**
+
+Confirmación expresa del usuario el 05/12/2026: ambos recorridos PASS. El cierre funcional y conjunto de nueve archivos se registran en la Task de cierre enlazada abajo. Las menciones siguientes a VF pendiente quedan superadas; staging y commit conservan autorización separada.
+
+Actualización del 05/12/2026: [TASK-V01-CUENTAS-ADMIN-COMITE-CIERRE-001](TASK-V01-CUENTAS-ADMIN-COMITE-CIERRE-001.md) registra el alcance final, la reconciliación con la inactivación posterior aprobada por el usuario, 128 comprobaciones conformes y Review aprobado para VF. Los apartados siguientes conservan el contrato histórico; la suspensión mencionada en ellos queda superada por esta reanudación. El alcance adicional de cabecera se revisa expresamente en la Task de cierre. Sin migraciones ni cambio del modelo institucional; no se declara cierre funcional hasta recibir ambos PASS.
 
 No está completada ni finalizada. Deriva de [AT-EPIC001-AUTORIZACION-CUENTAS-ADMIN-COMITE-INTEGRAL-001](../architecture/AT-EPIC001-AUTORIZACION-CUENTAS-ADMIN-COMITE-INTEGRAL-001.md). Después de esta actualización documental, la implementación suspendida queda autorizada para reanudarse y adaptarse al modelo institucional definitivo antes de una nueva VF.
 
