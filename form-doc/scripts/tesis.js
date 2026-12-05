@@ -88,6 +88,7 @@
     ajaxSelect('[name=inst_tesis]', '../ajax/institucion.php', 'Seleccione', 'read', undefined, 'id_inst', 'inst');
     ajaxSelect('[name=inst_cot]', '../ajax/institucion.php', 'Seleccione', 'read', undefined, 'id_inst', 'inst');
     $('[name="inst_tesis"],[name="inst_cot"]').each(function () {
+      $(this).find('option[value="otro"]').remove();
       $(this).append('<option value="nueva">Otra institución</option>');
     });
     ajaxSelect('[name=pais_tesis]', '../ajax/pais.php', 'Seleccione', 'read', undefined, 'id_pais', 'pais');
@@ -259,6 +260,7 @@
     }).catch(show);
   });
   function loadContext() {
+    $('#boton_tesis').hide();
     if (!Object.keys(subject()).length) return;
     ctx = null;
     clearMessage();

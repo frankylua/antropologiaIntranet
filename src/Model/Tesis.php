@@ -31,11 +31,17 @@ final class Tesis {
   public function esEstudiante(int $id):bool{
     return $this->perfil('estudiante',$id);
   }
+  public function docenteAsignable(int $id):bool{
+    $q=conexion()->prepare('SELECT 1 FROM profesor WHERE usuario=:id AND estado_profesor=2');
+    $q->execute(['id'=>$id]);
+    return $q->fetchColumn()!==false;
+  }
   public function buscarParticipantes(string $perfil,string $termino):array{
     if(!in_array($perfil,['estudiante','profesor'],true))return [];
     $termino=trim($termino);
     if(mb_strlen($termino)<2)return [];
-    $q=conexion()->prepare("SELECT u.id_usuario,TRIM(CONCAT_WS(' ',u.nombres,u.ap_pat,u.ap_mat)) AS nombre FROM usuario u INNER JOIN {$perfil} p ON p.usuario=u.id_usuario WHERE CONCAT_WS(' ',u.nombres,u.ap_pat,u.ap_mat) LIKE :termino ESCAPE '\\\\' ORDER BY u.nombres,u.ap_pat,u.ap_mat LIMIT 20");
+    $estado=$perfil==='profesor'?' AND p.estado_profesor=2':'';
+    $q=conexion()->prepare("SELECT u.id_usuario,TRIM(CONCAT_WS(' ',u.nombres,u.ap_pat,u.ap_mat)) AS nombre FROM usuario u INNER JOIN {$perfil} p ON p.usuario=u.id_usuario WHERE CONCAT_WS(' ',u.nombres,u.ap_pat,u.ap_mat) LIKE :termino ESCAPE '\\\\'{$estado} ORDER BY u.nombres,u.ap_pat,u.ap_mat LIMIT 20");
     $q->execute(['termino'=>'%'.str_replace(['\\','%','_'],['\\\\','\\%','\\_'],$termino).'%']);
     return $q->fetchAll(PDO::FETCH_ASSOC);
   }

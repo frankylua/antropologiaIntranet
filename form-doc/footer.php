@@ -48,7 +48,7 @@ echo json_encode(\App\Model\CatalogReferences::registry(), JSON_HEX_TAG | JSON_H
 <script src="<?php echo RUTA;?>form-doc/scripts/proyecto.js?d=@DateTime.Now.ToString("ddMMyyddmmsss")"></script>
 <script src="<?php echo RUTA;?>form-doc/scripts/pasantia.js?v=<?php echo filemtime(__DIR__ . '/scripts/pasantia.js');?>"></script>
 <script src="<?php echo RUTA;?>form-doc/scripts/beca.js?v=<?php echo filemtime(__DIR__ . '/scripts/beca.js');?>"></script>
-<script src="<?php echo RUTA;?>form-doc/scripts/tesis.js?d=@DateTime.Now.ToString("ddMMyyddmmsss")"></script>
+<script src="<?php echo RUTA;?>form-doc/scripts/tesis.js?v=<?php echo filemtime(__DIR__ . '/scripts/tesis.js');?>"></script>
 </html>
     
 

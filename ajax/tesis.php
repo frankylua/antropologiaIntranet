@@ -30,7 +30,7 @@ function txt(mixed $v,string $n,int $max):string{
 function opt(mixed $v,string $n,int $max):?string{
   return $v===null||$v===''?null:txt($v,$n,$max);
 }
-function actor(Usuario $u):array{
+function actor(Usuario $u,Tesis $t):array{
   $login=$_SESSION['login']??null;
   if(!is_scalar($login)||preg_match('/^[1-9][0-9]*$/D',(string)$login)!==1)fail(401,'NO_AUTENTICADO','Debe iniciar sesión.');
   $login=(int)$login;
@@ -40,6 +40,7 @@ function actor(Usuario $u):array{
   $d=(int)($_SESSION['docente']??0)===$login;
   $e=(int)($_SESSION['estudiante']??0)===$login;
   if($uid<1||$d===$e||!$u->usuarioAcademicoExiste($uid))fail(403,'NO_AUTORIZADO','Perfil académico inválido.');
+  if(($d&&!$t->docenteAsignable($uid))||($e&&!$t->esEstudiante($uid)))fail(403,'NO_AUTORIZADO','Perfil sin acceso vigente a Tesis.');
   return['r'=>$d?'docente':'estudiante','id'=>$uid];
 }
 function csrf():void{
@@ -65,12 +66,13 @@ function subject(array $a,Tesis $t):array{
   if(!$t->esDocente($id))fail(400,'VALIDACION_INVALIDA','Subject docente inválido.');
   return['id'=>$id,'rol'=>'docente'];
 }
-function role(string $k,Tesis $t,bool $doc):array{
+function role(string $k,Tesis $t,bool $doc,?int $historico=null):array{
   $i=$_POST[$k.'_usuario_id']??null;
   $n=opt($_POST[$k.'_nombre_externo']??null,$k,60);
   $i=$i===null||$i===''?null:id($i,$k);
   if(($i===null)==($n===null))fail(400,'VALIDACION_INVALIDA',"$k debe ser interno o externo.");
   if($i!==null&&(!$t->existe('usuario','id_usuario',$i)||($doc&&!$t->esDocente($i))||($k==='estudiante'&&!$t->esEstudiante($i))))fail(400,'VALIDACION_INVALIDA',"$k interno inválido.");
+  if($doc&&$i!==null&&$i!==$historico&&!$t->docenteAsignable($i))fail(422,'GUIA_NO_DISPONIBLE','Seleccione un Docente aceptado para una nueva asignación.');
   return['id'=>$i,'name'=>$n];
 }
 function institucion(Tesis $t,string $campo):array{
@@ -84,17 +86,17 @@ function institucion(Tesis $t,string $campo):array{
   if(!$t->existe('institucion','id_inst',$id))fail(400,'VALIDACION_INVALIDA','Institución inexistente.');
   return['id'=>$id,'nueva'=>null];
 }
-function data(Tesis $t):array{
+function data(Tesis $t,?array $actual=null):array{
   $e=role('estudiante',$t,false);
-  $g=role('guia',$t,true);
-  $c=role('coguia',$t,true);
+  $g=role('guia',$t,true,isset($actual['id_prof_guia'])?(int)$actual['id_prof_guia']:null);
+  $c=role('coguia',$t,true,isset($actual['id_prof_coguia'])?(int)$actual['id_prof_coguia']:null);
   if($g['id']!==null&&$g['id']===$c['id'])fail(400,'VALIDACION_INVALIDA','Guía y Coguía internos deben ser distintos.');
   $inst=institucion($t,'inst_tesis');
   $pais=id($_POST['pais_tesis']??null,'País Tesis');
   if(!$t->existe('pais','id_pais',$pais))fail(400,'VALIDACION_INVALIDA','País inexistente.');
   $cot=null;
   if(($_POST['cotutela_activa']??'false')==='true'){
-    $cg=role('cot_guia',$t,true);
+    $cg=role('cot_guia',$t,true,isset($actual['cot_guia_interno'])?(int)$actual['cot_guia_interno']:null);
     $ci=institucion($t,'inst_cot');
     $cp=id($_POST['pais_cot']??null,'País Cotutela');
     if(!$t->existe('pais','id_pais',$cp))fail(400,'VALIDACION_INVALIDA','País de Cotutela inexistente.');
@@ -102,9 +104,9 @@ function data(Tesis $t):array{
   }
   return['lugar'=>txt($_POST['lugar']??null,'Lugar',80),'grado'=>id($_POST['grado']??null,'Grado'),'titulo'=>txt($_POST['titulo']??null,'Título',300),'anio'=>id($_POST['anio']??null,'Año'),'fecha_aprob'=>txt($_POST['fecha_aprob']??null,'Fecha aprobación',10),'fecha_def'=>txt($_POST['fecha_def']??null,'Fecha defensa',10),'panel'=>txt($_POST['panel']??null,'Panel',200),'id_est'=>$e['id'],'nom_est'=>$e['name'],'id_guia'=>$g['id'],'nom_guia'=>$g['name'],'id_coguia'=>$c['id'],'nom_coguia'=>$c['name'],'inst_tesis'=>$inst['id'],'nueva_inst_tesis'=>$inst['nueva'],'pais_tesis'=>$pais,'cotutela'=>$cot];
 }
-function capabilities(array $row,array $actor):array{
+function capabilities(array $row,array $actor,string $subjectRole):array{
   $both=$row['id_prof_guia']!==null&&$row['id_prof_coguia']!==null;
-  $manage=$actor['r']==='global'||($actor['r']==='docente'&&!$both);
+  $manage=$subjectRole==='docente'&&($actor['r']==='global'||($actor['r']==='docente'&&!$both));
   $row['canRead']=true;
   $row['canUpdate']=$manage;
   $row['canDelete']=$manage;
@@ -113,7 +115,7 @@ function capabilities(array $row,array $actor):array{
 try{
   if(($_SERVER['REQUEST_METHOD']??'')!=='POST')fail(405,'METODO_NO_PERMITIDO','Utilice POST.');
   $t=new Tesis;
-  $a=actor(new Usuario);
+  $a=actor(new Usuario,$t);
   $op=$_POST['op']??'';
   if(!in_array($op,['context','lookup','list','detail','create','update','delete'],true))fail(400,'OPERACION_INVALIDA','Operación inválida.');
   if($op==='lookup'){
@@ -128,12 +130,12 @@ try{
   if($op==='context'){
     $_SESSION['csrf_tesis']=$_SESSION['csrf_tesis']??bin2hex(random_bytes(32));
     $readOnly=$subjectRole==='estudiante';
-    out(200,'CONTEXTO_OBTENIDO','Contexto obtenido.',['csrf_token'=>$_SESSION['csrf_tesis'],'rol'=>$subjectRole,'actorRol'=>$a['r'],'canCreate'=>!$readOnly,'canUpdate'=>!$readOnly,'canDelete'=>!$readOnly]);
+    out(200,'CONTEXTO_OBTENIDO','Contexto obtenido.',['csrf_token'=>$_SESSION['csrf_tesis'],'rol'=>$subjectRole,'actorRol'=>$a['r'],'canCreate'=>!$readOnly&&$t->docenteAsignable($s),'canUpdate'=>!$readOnly,'canDelete'=>!$readOnly]);
   }
   if(in_array($op,['create','update','delete'],true))csrf();
   if($op==='list'){
     $rows=$subjectRole==='estudiante'?$t->listarEstudiante($s):$t->listarDocente($s);
-    out(200,'LISTA_OBTENIDA','Tesis obtenidas.',array_map(fn(array $row):array=>capabilities($row,$a),$rows));
+    out(200,'LISTA_OBTENIDA','Tesis obtenidas.',array_map(fn(array $row):array=>capabilities($row,$a,$subjectRole),$rows));
   }
   if($op==='create'){
     if($subjectRole==='estudiante')fail(403,'NO_AUTORIZADO','Estudiante sólo puede leer.');
@@ -150,7 +152,7 @@ try{
   if($op==='detail')out(200,'TESIS_OBTENIDA','Tesis obtenida.',$row);
   if($subjectRole==='estudiante'||($a['r']==='docente'&&$row['id_prof_guia']!==null&&$row['id_prof_coguia']!==null))fail(403,'NO_AUTORIZADO','Operación prohibida.');
   if($op==='update'){
-    $d=data($t);
+    $d=data($t,$row);
     if($d['id_guia']!==$s&&$d['id_coguia']!==$s)fail(403,'NO_AUTORIZADO','Debe conservar el Docente del contexto.');
     $t->actualizar($i,$d);
     out(200,'TESIS_ACTUALIZADA','Tesis actualizada.',['id_tesis'=>$i]);
