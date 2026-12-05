@@ -33,7 +33,7 @@ echo json_encode(\App\Model\CatalogReferences::registry(), JSON_HEX_TAG | JSON_H
 <script src="<?php echo RUTA;?>js/fechaCivil.js"></script>
 <script src="<?php echo RUTA;?>js/components/confirmDelete.js?v=<?php echo filemtime(__DIR__ . '/../js/components/confirmDelete.js');?>"></script>
 <script src="<?php echo RUTA;?>js/funcAjax.js?v=<?php echo filemtime(__DIR__ . '/../js/funcAjax.js');?>"></script>
-<script src="<?php echo RUTA;?>js/funcForm.js?d=@DateTime.Now.ToString("ddMMyyddmmsss")"></script>
+<script src="<?php echo RUTA;?>js/funcForm.js?v=<?php echo filemtime(__DIR__ . '/../js/funcForm.js');?>"></script>
 <script src="<?php echo RUTA;?>js/funcValid.js"></script>
 <script src="<?php echo RUTA;?>js/agrFormReporte.js"></script>
 <script src="<?php echo RUTA;?>js/inicio.js?d=@DateTime.Now.ToString("ddMMyyddmmsss")"></script>

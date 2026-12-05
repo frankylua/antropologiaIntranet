@@ -1,6 +1,7 @@
 //listar años
 
-var ruta='http://localhost/antropologiaIntranet/'
+// El footer carga este archivo desde APP_URL; conservar su dominio, puerto y carpeta.
+var ruta = new URL('../', (document.currentScript && document.currentScript.src) || window.location.href).href;
 function mostrarFecha(dato) {
   fecha = new Date(dato);
   dia = fecha.getDate() < 10 ? "0" + fecha.getDate() : fecha.getDate();
