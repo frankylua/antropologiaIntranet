@@ -18,27 +18,18 @@ use App\Security\Authorization;
         <div class="col text-center">
             <h3 class=" mb-5">INTRANET DOCTORADO EN ANTROPOLOGÍA</h3>
 
-        
-   
-
-        <div class="row justify-content-around">
-            <div class="col-md-3 ">
-                <button class="btn-inicio w-100 p-5" id="btn_estudiante"  ><i class=" fa-solid fa-user-graduate fs-1"></i><br><p class="fs-5 mt-3">ESTUDIANTES</p></button>
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4" id="inicio-accesos">
+            <div class="col">
+                <button type="button" class="btn-inicio w-100 h-100 p-4 d-flex flex-column align-items-center gap-3" id="btn_estudiante"><i class="fa-solid fa-user-graduate fs-1" aria-hidden="true"></i><span class="fs-5">ESTUDIANTES</span></button>
             </div>
-            <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_docente" ><i class="fa-solid fa-user fs-1"></i><br><p class="fs-5  mt-3">DOCENTES</p></button></div>
-            <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_curso_inicio"><i class="fa-solid fa-building-columns fs-1"></i><br><p class="fs-5 mt-3">CURSOS</p></button></div>
-        </div>
-        <div class="row justify-content-around">
-            <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_cal_acad" ><i class="fa-solid fa-calendar fs-1"></i><br><p class="fs-5 mt-3">CALENDARIO ACADÉMICO</p></button></div>
-            <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_regl"><i class="fa-solid fa-book fs-1"></i><br><p class="fs-5 mt-3">REGLAMENTO</p></button></div>
+            <div class="col"><button type="button" class="btn-inicio w-100 h-100 p-4 d-flex flex-column align-items-center gap-3" id="btn_docente"><i class="fa-solid fa-user fs-1" aria-hidden="true"></i><span class="fs-5">DOCENTES</span></button></div>
+            <div class="col"><button type="button" class="btn-inicio w-100 h-100 p-4 d-flex flex-column align-items-center gap-3" id="btn_curso_inicio"><i class="fa-solid fa-building-columns fs-1" aria-hidden="true"></i><span class="fs-5">CURSOS</span></button></div>
+            <div class="col"><button type="button" class="btn-inicio w-100 h-100 p-4 d-flex flex-column align-items-center gap-3" id="btn_cal_acad"><i class="fa-solid fa-calendar fs-1" aria-hidden="true"></i><span class="fs-5">CALENDARIO ACADÉMICO</span></button></div>
+            <div class="col"><button type="button" class="btn-inicio w-100 h-100 p-4 d-flex flex-column align-items-center gap-3" id="btn_regl"><i class="fa-solid fa-book fs-1" aria-hidden="true"></i><span class="fs-5">REGLAMENTO</span></button></div>
             <?php if (\App\Config\ReleaseFeatures::REPORTES): ?>
-            <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_reporte"><i class="fa-solid fa-file-lines fs-1"></i><br><p class="fs-5 mt-3">REPORTE DEL PROGRAMA</p></button></div>
+            <div class="col"><button type="button" class="btn-inicio w-100 h-100 p-4 d-flex flex-column align-items-center gap-3" id="btn_reporte"><i class="fa-solid fa-file-lines fs-1" aria-hidden="true"></i><span class="fs-5">REPORTE DEL PROGRAMA</span></button></div>
             <?php endif; ?>
-            
-        </div>
-        <div class="row justify-content-around">
-            <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_perfil" ><i class="fa-solid fa-circle-user fs-1"></i><br><p class="fs-5 mt-3">MI PERFIL</p></button></div>
-            
+            <div class="col"><button type="button" class="btn-inicio w-100 h-100 p-4 d-flex flex-column align-items-center gap-3" id="btn_perfil"><i class="fa-solid fa-circle-user fs-1" aria-hidden="true"></i><span class="fs-5">MI PERFIL</span></button></div>
         </div>
      </div>   
 </div> 
