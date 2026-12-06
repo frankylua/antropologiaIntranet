@@ -109,6 +109,7 @@ $miperfil = isset($_SESSION['docente']) ? RUTA . 'form-doc/info.docente.php' : (
                                         || isset($_SESSION['admin'])
                                         || isset($_SESSION['comite'])
                                         || isset($_SESSION['aceptado'])
+                                        || isset($_SESSION['docente'])
                                     ): ?>
                                     <li><a href="<?php echo RUTA; ?>form-doc/reglamento.php"
                                             class="dropdown-item">Reglamento</a></li>
