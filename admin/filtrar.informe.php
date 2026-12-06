@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../src/Config/ReleaseFeatures.php';
+\App\Config\ReleaseFeatures::exigirReportesDisponibles();
 require_once __DIR__ . '/../src/bootstrap/session.php';
     ob_start();
     if (strlen(session_id()) < 1){

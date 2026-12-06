@@ -31,7 +31,9 @@ use App\Security\Authorization;
         <div class="row justify-content-around">
             <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_cal_acad" ><i class="fa-solid fa-calendar fs-1"></i><br><p class="fs-5 mt-3">CALENDARIO ACADÉMICO</p></button></div>
             <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_regl"><i class="fa-solid fa-book fs-1"></i><br><p class="fs-5 mt-3">REGLAMENTO</p></button></div>
+            <?php if (\App\Config\ReleaseFeatures::REPORTES): ?>
             <div class="col-md-3"><button class=" btn-inicio w-100  p-5" id="btn_reporte"><i class="fa-solid fa-file-lines fs-1"></i><br><p class="fs-5 mt-3">REPORTE DEL PROGRAMA</p></button></div>
+            <?php endif; ?>
             
         </div>
         <div class="row justify-content-around">

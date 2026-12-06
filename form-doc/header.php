@@ -120,7 +120,7 @@ $miperfil = isset($_SESSION['docente']) ? RUTA . 'form-doc/info.docente.php' : (
                                 </ul>
                             </li>
                             <?php endif; ?>
-                            <?php if (isset($_SESSION['admin']) || isset($_SESSION['comite'])): ?>
+                            <?php if (\App\Config\ReleaseFeatures::REPORTES && (isset($_SESSION['admin']) || isset($_SESSION['comite']))): ?>
                             <li class="nav-item dropdown mx-2">
                                 <a id="listaReporte" class="nav-link dropdown-toggle" data-bs-toggle="dropdown"
                                     role="button" aria-expanded="false">Reporte</a>
