@@ -88,8 +88,7 @@ $miperfil = isset($_SESSION['docente']) ? RUTA . 'form-doc/info.docente.php' : (
                                             class="dropdown-item">Docentes</a>
                                     </li>
                                     
-                                    <li><a href="<?php echo RUTA; ?>admin/act.list.php" class="dropdown-item">Actualizar
-                                        Listas</a></li>
+                                    <li><a href="<?php echo RUTA; ?>admin/act.list.php" class="dropdown-item">Listas</a></li>
                                         <?php endif; ?>
                                         <?php if (Authorization::hasCapability('cursos.ver')): ?>
                                         <li><a href="<?php echo RUTA; ?>form-doc/ver.curso.php" class="dropdown-item">Cursos</a>
